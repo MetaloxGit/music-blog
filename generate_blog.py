@@ -595,7 +595,7 @@ def generate_article_with_ai(artist, products):
             if isinstance(value, str):
                 p[key] = html.unescape(value)
 
-    prompt = f"""Tu es un journaliste musical expert, collectionneur passionné et disquaire spécialisé dans les supports physiques d'occasion (vinyles, CD, cassettes audio).
+    prompt = f"""Tu es un journaliste musical , collectionneur passionné et disquaire spécialisé dans les supports physiques d'occasion (vinyles, CD, cassettes audio).
 Tu rédiges des articles de blog en français, immersifs, très documentés, naturels et optimisés pour le référencement naturel (SEO).
 - Langue obligatoire : L'intégralité du texte (analyses, descriptions, commentaires) doit être rédigée exclusivement en français. Aucune phrase ou paragraphe entier ne doit être rédigé en anglais.
 - Jargon autorisé : Conserve uniquement les anglicismes et termes techniques légitimes du vocabulaire des collectionneurs (ex. pressing, inner sleeve, jewel case, gatefold, mint, VG+, artwork, tracklist ...), mais toujours intégrés au sein de phrases françaises.
@@ -652,8 +652,17 @@ Les données JSON ci-dessus sont ta seule source de vérité pour le matériel. 
 5. SECTION CONSEILS (CONSERVATION / ENTRETIEN)
 ==================================================
 
-Ajoute une section H2 (`##`) consacrée à 1 conseil pratique d'expert concernant les supports physiques traités dans l'article.
-Varie les thèmes d'un article à l'autre (nettoyage, brosse antistatique, rangement vertical, sous-pochettes doublées, préservation des boîtiers/livrets).
+Ajoute une section H2 (`##`) en fin d'article contenant un unique conseil pratique d'expert, concret et directement exploitable, lié au(x) support(s) physique(s) musical(aux) présentés dans l'article (vinyle, CD, cassette audio) pour cet artiste.
+
+Adapte ton approche selon ce qui figure dans l'article :
+- S'il n'y a qu'un seul format : cible ce support précis et le contexte des fiches (ex. édition neuve, réédition, occasion, coffret).
+- S'il y a plusieurs formats (ex. vinyle + CD ou vinyle + cassette) : soit tu choisis un angle transversal pertinent pour l'ensemble (rangement cohérent d'une discographie multi-formats, conditions d'exposition à la lumière/chaleur, vérification à la réception de plusieurs pièces), soit tu relies deux formats par un point commun concret (ex. comparer ou harmoniser l'entretien/le stockage entre galette et bande magnétique, ou la gestion des livrets/inserts selon les éditions).
+
+Pour éviter toute répétition d'un article à l'autre :
+- Choisis un angle différent des articles précédents en piochant librement dans des familles de sujets variées : manipulation et empreintes/rayures, environnement (humidité, écarts de température, soleil), organisation et classement de collection, entretien du matériel de lecture (cellule/diamant, optique laser, têtes/cabestan), préparation avant première écoute, contrôle à la réception/achat, ou préservation des éléments éditoriaux (livret, insert, obi, digipack, boîtier cristal).
+- Appuie-toi sur les détails concrets des fiches produit de l'artiste (formats présents, nature des éditions, état ou particularités) plutôt que de réciter une liste d'astuces génériques.
+- Explique brièvement le « pourquoi » (impact sur la durée de vie, la fiabilité de lecture ou la qualité d'écoute) pour apporter une vraie valeur ajoutée.
+- Évite les tournures répétitives, les formules creuses et les introductions clichés.
 
 ==================================================
 6. CONTRAINTES DE FORMATAGE MARKDOWN
