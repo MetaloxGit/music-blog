@@ -421,7 +421,7 @@ def generate_cover_image(artist, title, format_name, output_path):
 
     img.save(output_path, "WEBP", quality=48, method=6)
     
-quality = 48
+    quality = 48
     img.save(output_path, "WEBP", quality=quality, method=6)
     while os.path.getsize(output_path) > 50 * 1024 and quality > 20:
         quality -= 6
