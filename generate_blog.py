@@ -189,6 +189,101 @@ def _draw_mouth(draw, cx, cy, size, mouth_id, color, shadow_offset=(0, 0), force
         draw.line([(x - mw * 0.8, y + size * 0.02), (x + mw * 0.8, y - size * 0.03)], fill=col, width=w)
 
 
+def _motif_note(draw, cx, cy, size, color):
+    """Note de musique (croche)."""
+    w = max(2, int(size * 0.10))
+    rx = size * 0.24
+    ry = size * 0.17
+    ny = cy + size * 0.26
+    draw.ellipse([cx - rx * 1.2, ny - ry, cx + rx * 0.6, ny + ry], fill=color)
+    stem_x = cx + rx * 0.6
+    stem_top = cy - size * 0.42
+    draw.line([(stem_x, ny), (stem_x, stem_top)], fill=color, width=w)
+    draw.arc([stem_x, stem_top, stem_x + size * 0.38, stem_top + size * 0.38], start=270, end=90, fill=color, width=w)
+
+
+def _motif_star(draw, cx, cy, size, color):
+    """Étoile à 5 branches."""
+    w = max(2, int(size * 0.08))
+    r_outer = size * 0.48
+    r_inner = size * 0.21
+    pts = []
+    for i in range(10):
+        ang = math.radians(i * 36 - 90)
+        r = r_outer if i % 2 == 0 else r_inner
+        pts.append((cx + r * math.cos(ang), cy + r * math.sin(ang)))
+    draw.polygon(pts, fill=color, outline=color)
+    draw.line(pts + [pts[0]], fill=color, width=w)
+
+
+def _motif_heart(draw, cx, cy, size, color):
+    """Cœur plein."""
+    r = size * 0.22
+    draw.ellipse([cx - r * 1.35, cy - r * 0.85, cx + r * 0.15, cy + r * 0.65], fill=color)
+    draw.ellipse([cx - r * 0.15, cy - r * 0.85, cx + r * 1.35, cy + r * 0.65], fill=color)
+    draw.polygon(
+        [(cx - r * 1.28, cy + r * 0.15), (cx + r * 1.28, cy + r * 0.15), (cx, cy + r * 1.55)],
+        fill=color,
+    )
+
+
+def _motif_vinyl(draw, cx, cy, size, color):
+    """Mini vinyle."""
+    r = size * 0.44
+    w = max(2, int(size * 0.07))
+    draw.ellipse([cx - r, cy - r, cx + r, cy + r], outline=color, width=w)
+    r2 = r * 0.66
+    draw.ellipse([cx - r2, cy - r2, cx + r2, cy + r2], outline=color, width=max(1, w - 1))
+    r3 = r * 0.24
+    draw.ellipse([cx - r3, cy - r3, cx + r3, cy + r3], fill=color)
+
+
+def _motif_bolt(draw, cx, cy, size, color):
+    """Éclair."""
+    s = size * 0.48
+    pts = [
+        (cx + s * 0.15, cy - s),
+        (cx - s * 0.65, cy + s * 0.05),
+        (cx - s * 0.05, cy + s * 0.05),
+        (cx - s * 0.20, cy + s),
+        (cx + s * 0.65, cy - s * 0.10),
+        (cx + s * 0.05, cy - s * 0.10),
+    ]
+    draw.polygon(pts, fill=color)
+
+
+def _motif_wave(draw, cx, cy, size, color):
+    """Barres d'onde audio."""
+    bar_w = max(3, int(size * 0.11))
+    gap = max(3, int(size * 0.08))
+    heights = [0.35, 0.75, 1.0, 0.65, 0.40]
+    total_w = len(heights) * bar_w + (len(heights) - 1) * gap
+    start_x = cx - total_w / 2
+    max_h = size * 0.75
+    for i, h_ratio in enumerate(heights):
+        bh = max_h * h_ratio
+        x0 = start_x + i * (bar_w + gap)
+        y0 = cy - bh / 2
+        y1 = cy + bh / 2
+        draw.rounded_rectangle([x0, y0, x0 + bar_w, y1], radius=max(2, bar_w // 2), fill=color)
+
+
+def _motif_diamond(draw, cx, cy, size, color):
+    """Losange."""
+    r = size * 0.45
+    pts = [(cx, cy - r), (cx + r * 0.85, cy), (cx, cy + r), (cx - r * 0.85, cy)]
+    draw.polygon(pts, fill=color)
+
+
+def _draw_side_motif(draw, cx, cy, size, kind_id, color, shadow_offset=(0, 0), force_color=None):
+    """Dessine un petit motif autour du visage."""
+    col = force_color or color
+    ox, oy = shadow_offset
+    x, y = cx + ox, cy + oy
+    fns = [_motif_note, _motif_star, _motif_bolt, _motif_wave, _motif_heart, _motif_diamond, _motif_vinyl]
+    fns[kind_id % len(fns)](draw, x, y, size, col)
+
+
 def generate_cover_image(artist, title, format_name, output_path):
     """
     Génère une pochette 500x500 WebP très légère (< 50 Ko, ~10-18 Ko)
@@ -277,6 +372,19 @@ def generate_cover_image(artist, title, format_name, output_path):
     _draw_nose(ov_draw, face_cx, face_cy, face_size, nose_style, detail_color)
     _draw_mouth(ov_draw, face_cx, face_cy, face_size, mouth_style, detail_color)
 
+
+    # Motifs secondaires autour du visage (hors macaron OCCASION et badge bas gauche)
+    side_spots = [
+        (78, 95, 36),
+        (85, 365, 34),
+        (415, 360, 36),
+    ]
+    for idx, (mx, my, msize) in enumerate(side_spots):
+        kind_id = int(h[20 + idx * 2 : 22 + idx * 2], 16) + idx
+        m_col = palette[(idx_acc + 1 + idx) % len(palette)]
+        _draw_shadowed(ov_draw, _draw_side_motif, mx, my, msize, kind_id, m_col, shadow_offset=(3, 3), shadow_alpha=140)
+
+    
     img = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
     draw = ImageDraw.Draw(img)
 
@@ -313,6 +421,12 @@ def generate_cover_image(artist, title, format_name, output_path):
 
     img.save(output_path, "WEBP", quality=48, method=6)
     
+quality = 48
+    img.save(output_path, "WEBP", quality=quality, method=6)
+    while os.path.getsize(output_path) > 50 * 1024 and quality > 20:
+        quality -= 6
+        img.save(output_path, "WEBP", quality=quality, method=6)
+        
 
 
 def slugify(text):
