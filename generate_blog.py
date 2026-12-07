@@ -27,6 +27,8 @@ GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")
 
 
 
+
+
 def _draw_shadowed(ov_draw, draw_fn, *args, shadow_offset=(4, 4), shadow_alpha=155, **kwargs):
     """Dessine une forme vectorielle avec une ombre portée noire pour le relief."""
     shadow_col = (0, 0, 0, shadow_alpha)
@@ -34,115 +36,138 @@ def _draw_shadowed(ov_draw, draw_fn, *args, shadow_offset=(4, 4), shadow_alpha=1
     draw_fn(ov_draw, *args, shadow_offset=(0, 0), force_color=None, **kwargs)
 
 
-def _draw_head_shape(draw, cx, cy, size, style_id, color, shadow_offset=(0, 0), force_color=None):
-    """Dessine la forme de tête (ronde, ovale, carrée arrondie, allongée)."""
-    col = force_color or color
-    ox, oy = shadow_offset
-    x, y = cx + ox, cy + oy
-
-    if style_id == 0:
-        # Ronde généreuse
-        rx, ry = size * 0.44, size * 0.46
-        draw.ellipse([x - rx, y - ry, x + rx, y + ry], fill=col)
-    elif style_id == 1:
-        # Ovale dynamique
-        rx, ry = size * 0.39, size * 0.50
-        draw.ellipse([x - rx, y - ry, x + rx, y + ry], fill=col)
-    elif style_id == 2:
-        # Carrée à coins très arrondis
-        rx, ry = size * 0.42, size * 0.45
-        draw.rounded_rectangle([x - rx, y - ry, x + rx, y + ry], radius=int(size * 0.16), fill=col)
-    else:
-        # Visage triangulaire / menton marqué
-        pts = [
-            (x, y - size * 0.50),
-            (x + size * 0.45, y - size * 0.15),
-            (x + size * 0.26, y + size * 0.48),
-            (x - size * 0.26, y + size * 0.48),
-            (x - size * 0.45, y - size * 0.15),
-        ]
-        draw.polygon(pts, fill=col)
-
-
-def _draw_ears(draw, cx, cy, size, color, shadow_offset=(0, 0), force_color=None):
-    """Dessine deux oreilles latérales."""
-    col = force_color or color
-    ox, oy = shadow_offset
-    x, y = cx + ox, cy + oy
-    ew, eh = size * 0.09, size * 0.14
-    offset_x = size * 0.43
-    draw.ellipse([x - offset_x - ew, y - eh, x - offset_x + ew, y + eh], fill=col)
-    draw.ellipse([x + offset_x - ew, y - eh, x + offset_x + ew, y + eh], fill=col)
-
-
-def _draw_hair_or_accessory(draw, cx, cy, size, acc_id, color, accent_color, shadow_offset=(0, 0), force_color=None):
-    """Ajoute coiffure, casque audio, lunettes ou chapeau."""
+def _draw_media_head(draw, cx, cy, size, media_kind, variant_id, color, accent_color, shadow_offset=(0, 0), force_color=None):
+    """
+    Dessine une 'tête-support' (vinyle, CD ou cassette) tout en gardant
+    une silhouette lisible et intrigante.
+    """
     col = force_color or color
     acc = force_color or accent_color
     ox, oy = shadow_offset
     x, y = cx + ox, cy + oy
+    r = size * 0.46
+
+    if media_kind == "vinyl":
+        # Disque vinyle comme tête
+        draw.ellipse([x - r, y - r, x + r, y + r], fill=col)
+        groove_col = (0, 0, 0, 65) if force_color is None else col
+        step = 14 if variant_id % 2 == 0 else 19
+        for gr in range(int(r * 0.88), int(r * 0.36), -step):
+            draw.ellipse([x - gr, y - gr, x + gr, y + gr], outline=groove_col, width=2)
+        # Label central du vinyle
+        lr = r * 0.33
+        draw.ellipse([x - lr, y - lr, x + lr, y + lr], fill=acc)
+        hr = r * 0.07
+        draw.ellipse([x - hr, y - hr, x + hr, y + hr], fill=(20, 20, 25, 220) if force_color is None else col)
+
+    elif media_kind == "cd":
+        # Disque CD comme tête avec anneau intérieur et reflet graphique
+        draw.ellipse([x - r, y - r, x + r, y + r], fill=col)
+        ring_col = (255, 255, 255, 110) if force_color is None else col
+        draw.ellipse([x - r * 0.84, y - r * 0.84, x + r * 0.84, y + r * 0.84], outline=ring_col, width=2)
+        ir = r * 0.28
+        draw.ellipse([x - ir, y - ir, x + ir, y + ir], fill=acc)
+        # Bande lumineuse diagonale façon reflet CD
+        if force_color is None:
+            draw.pieslice([x - r, y - r, x + r, y + r], start=210 + (variant_id * 25) % 90, end=255 + (variant_id * 25) % 90, fill=(255, 255, 255, 55))
+
+    else:
+        # Cassette audio comme tête avec deux bobines évoquant le regard/structure
+        w_box = size * 0.96
+        h_box = size * 0.68
+        rad = max(10, int(size * 0.08))
+        draw.rounded_rectangle([x - w_box / 2, y - h_box / 2, x + w_box / 2, y + h_box / 2], radius=rad, fill=col)
+        # Fenêtre centrale de cassette
+        win_w = w_box * 0.64
+        win_h = h_box * 0.34
+        win_y = y - h_box * 0.06
+        draw.rounded_rectangle([x - win_w / 2, win_y - win_h / 2, x + win_w / 2, win_y + win_h / 2], radius=6, fill=acc)
+        # Deux bobines gauche / droite
+        reel_r = h_box * 0.14
+        for sx in (-w_box * 0.18, w_box * 0.18):
+            draw.ellipse([x + sx - reel_r, win_y - reel_r, x + sx + reel_r, win_y + reel_r], fill=col)
+            draw.ellipse([x + sx - reel_r * 0.45, win_y - reel_r * 0.45, x + sx + reel_r * 0.45, win_y + reel_r * 0.45], fill=(20, 20, 25, 210) if force_color is None else col)
+
+
+def _draw_ears(draw, cx, cy, size, media_kind, color, shadow_offset=(0, 0), force_color=None):
+    """Dessine des oreilles latérales discrètes (surtout sur cassette ou variantes)."""
+    if media_kind == "vinyl":
+        return
+    col = force_color or color
+    ox, oy = shadow_offset
+    x, y = cx + ox, cy + oy
+    ew, eh = size * 0.075, size * 0.12
+    offset_x = size * 0.49 if media_kind == "cassette" else size * 0.46
+    draw.ellipse([x - offset_x - ew, y - eh, x - offset_x + ew, y + eh], fill=col)
+    draw.ellipse([x + offset_x - ew, y - eh, x + offset_x + ew, y + eh], fill=col)
+
+
+def _draw_hair_or_accessory(draw, cx, cy, size, media_kind, acc_id, color, accent_color, shadow_offset=(0, 0), force_color=None):
+    """Ajoute coiffure, casque audio ou lunettes sans cacher la lecture du visage."""
+    col = force_color or color
+    acc = force_color or accent_color
+    ox, oy = shadow_offset
+    x, y = cx + ox, cy + oy
+    top_y = y - (size * 0.34 if media_kind == "cassette" else size * 0.46)
 
     if acc_id == 0:
-        # Crête / pic punk-pop
+        # Crête haute
         pts = [
-            (x - size * 0.25, y - size * 0.36),
-            (x - size * 0.15, y - size * 0.72),
-            (x, y - size * 0.45),
-            (x + size * 0.05, y - size * 0.78),
-            (x + size * 0.22, y - size * 0.38),
+            (x - size * 0.22, top_y + size * 0.05),
+            (x - size * 0.12, top_y - size * 0.28),
+            (x, top_y - size * 0.04),
+            (x + size * 0.06, top_y - size * 0.32),
+            (x + size * 0.22, top_y + size * 0.05),
         ]
         draw.polygon(pts, fill=acc)
     elif acc_id == 1:
-        # Casque DJ / studio par-dessus la tête
-        arc_r = size * 0.47
-        w = max(6, int(size * 0.07))
-        draw.arc([x - arc_r, y - arc_r, x + arc_r, y + arc_r], start=180, end=360, fill=acc, width=w)
-        # Oreillettes
-        cup_w, cup_h = size * 0.11, size * 0.24
-        draw.rounded_rectangle([x - arc_r - cup_w * 0.6, y - cup_h / 2, x - arc_r + cup_w * 0.6, y + cup_h / 2], radius=8, fill=acc)
-        draw.rounded_rectangle([x + arc_r - cup_w * 0.6, y - cup_h / 2, x + arc_r + cup_w * 0.6, y + cup_h / 2], radius=8, fill=acc)
+        # Arceau casque DJ / studio
+        arc_r = size * 0.48
+        w = max(5, int(size * 0.06))
+        draw.arc([x - arc_r, y - arc_r, x + arc_r, y + arc_r], start=185, end=355, fill=acc, width=w)
     elif acc_id == 2:
         # Lunettes rétro larges
-        gw, gh = size * 0.18, size * 0.13
-        gy = y - size * 0.08
-        w = max(3, int(size * 0.035))
-        draw.rounded_rectangle([x - size * 0.28, gy - gh / 2, x - size * 0.28 + gw, gy + gh / 2], radius=6, outline=acc, width=w)
-        draw.rounded_rectangle([x + size * 0.28 - gw, gy - gh / 2, x + size * 0.28, gy + gh / 2], radius=6, outline=acc, width=w)
-        draw.line([(x - size * 0.28 + gw, gy), (x + size * 0.28 - gw, gy)], fill=acc, width=w)
+        gw, gh = size * 0.18, size * 0.12
+        gy = y - size * 0.07
+        w = max(3, int(size * 0.03))
+        draw.rounded_rectangle([x - size * 0.27, gy - gh / 2, x - size * 0.27 + gw, gy + gh / 2], radius=5, outline=acc, width=w)
+        draw.rounded_rectangle([x + size * 0.27 - gw, gy - gh / 2, x + size * 0.27, gy + gh / 2], radius=5, outline=acc, width=w)
+        draw.line([(x - size * 0.27 + gw, gy), (x + size * 0.27 - gw, gy)], fill=acc, width=w)
     elif acc_id == 3:
-        # Mèche / frange épaisse
-        draw.pieslice([x - size * 0.42, y - size * 0.48, x + size * 0.42, y + size * 0.25], start=180, end=360, fill=acc)
+        # Bandeau / mèche frontale
+        draw.rounded_rectangle([x - size * 0.34, top_y - size * 0.04, x + size * 0.34, top_y + size * 0.08], radius=6, fill=acc)
     else:
-        # Chapeau / casquette à visière
-        draw.pieslice([x - size * 0.44, y - size * 0.52, x + size * 0.44, y + size * 0.15], start=180, end=360, fill=acc)
-        draw.rounded_rectangle([x - size * 0.48, y - size * 0.24, x + size * 0.48, y - size * 0.14], radius=5, fill=col)
+        # Visière / casquette stylisée
+        draw.pieslice([x - size * 0.42, top_y - size * 0.12, x + size * 0.42, top_y + size * 0.28], start=180, end=360, fill=acc)
 
 
 def _draw_eyes(draw, cx, cy, size, eye_id, color, shadow_offset=(0, 0), force_color=None):
-    """Dessine les yeux selon l'expression."""
+    """Dessine des yeux très lisibles pour ancrer immédiatement le visage."""
     col = force_color or color
     ox, oy = shadow_offset
-    x, y = cx + ox, cy + oy - size * 0.08
-    ex = size * 0.17
-    r = size * 0.065
-    w = max(3, int(size * 0.035))
+    x, y = cx + ox, cy + oy - size * 0.07
+    ex = size * 0.165
+    r = size * 0.062
+    w = max(3, int(size * 0.032))
+
+    # Petit halo sombre léger pour garantir la lecture même sur fond clair
+    if force_color is None:
+        halo = (0, 0, 0, 90)
+        for sx in (-ex, ex):
+            draw.ellipse([x + sx - r * 1.35, y - r * 1.35, x + sx + r * 1.35, y + r * 1.35], fill=halo)
 
     if eye_id == 0:
-        # Yeux ronds éveillés
         draw.ellipse([x - ex - r, y - r, x - ex + r, y + r], fill=col)
         draw.ellipse([x + ex - r, y - r, x + ex + r, y + r], fill=col)
     elif eye_id == 1:
-        # Clin d'œil à droite
         draw.ellipse([x - ex - r, y - r, x - ex + r, y + r], fill=col)
         draw.arc([x + ex - r * 1.2, y - r * 0.6, x + ex + r * 1.2, y + r * 0.8], start=0, end=180, fill=col, width=w)
     elif eye_id == 2:
-        # Yeux rieurs en arc
         draw.arc([x - ex - r * 1.2, y - r, x - ex + r * 1.2, y + r], start=180, end=360, fill=col, width=w)
         draw.arc([x + ex - r * 1.2, y - r, x + ex + r * 1.2, y + r], start=180, end=360, fill=col, width=w)
     else:
-        # Regard intense avec sourcils marqués
-        draw.ellipse([x - ex - r * 0.8, y - r * 0.8, x - ex + r * 0.8, y + r * 0.8], fill=col)
-        draw.ellipse([x + ex - r * 0.8, y - r * 0.8, x + ex + r * 0.8, y + r * 0.8], fill=col)
+        draw.ellipse([x - ex - r * 0.85, y - r * 0.85, x - ex + r * 0.85, y + r * 0.85], fill=col)
+        draw.ellipse([x + ex - r * 0.85, y - r * 0.85, x + ex + r * 0.85, y + r * 0.85], fill=col)
         draw.line([(x - ex - r * 1.4, y - r * 1.6), (x - ex + r * 1.2, y - r * 1.1)], fill=col, width=w)
         draw.line([(x + ex + r * 1.4, y - r * 1.6), (x + ex - r * 1.2, y - r * 1.1)], fill=col, width=w)
 
@@ -152,45 +177,37 @@ def _draw_nose(draw, cx, cy, size, nose_id, color, shadow_offset=(0, 0), force_c
     col = force_color or color
     ox, oy = shadow_offset
     x, y = cx + ox, cy + oy + size * 0.04
-    w = max(3, int(size * 0.035))
+    w = max(3, int(size * 0.032))
 
     if nose_id == 0:
-        # Nez en accent / L
-        draw.line([(x, y - size * 0.08), (x + size * 0.06, y + size * 0.06), (x - size * 0.03, y + size * 0.08)], fill=col, width=w)
+        draw.line([(x, y - size * 0.07), (x + size * 0.055, y + size * 0.055), (x - size * 0.025, y + size * 0.075)], fill=col, width=w)
     elif nose_id == 1:
-        # Nez rond
-        r = size * 0.055
-        draw.ellipse([x - r, y - r * 0.5, x + r, y + r * 1.1], fill=col)
+        r = size * 0.05
+        draw.ellipse([x - r, y - r * 0.5, x + r, y + r * 1.0], fill=col)
     else:
-        # Nez triangulaire discret
-        pts = [(x, y - size * 0.06), (x + size * 0.07, y + size * 0.07), (x - size * 0.07, y + size * 0.07)]
+        pts = [(x, y - size * 0.055), (x + size * 0.065, y + size * 0.065), (x - size * 0.065, y + size * 0.065)]
         draw.polygon(pts, fill=col)
 
 
 def _draw_mouth(draw, cx, cy, size, mouth_id, color, shadow_offset=(0, 0), force_color=None):
-    """Dessine la bouche / expression."""
+    """Dessine la bouche pour l'expression."""
     col = force_color or color
     ox, oy = shadow_offset
-    x, y = cx + ox, cy + oy + size * 0.22
-    mw = size * 0.20
-    w = max(3, int(size * 0.04))
+    x, y = cx + ox, cy + oy + size * 0.20
+    mw = size * 0.19
+    w = max(3, int(size * 0.038))
 
     if mouth_id == 0:
-        # Grand sourire
         draw.arc([x - mw, y - mw * 0.8, x + mw, y + mw * 0.7], start=10, end=170, fill=col, width=w)
     elif mouth_id == 1:
-        # Bouche ouverte surprise / groove
-        draw.ellipse([x - mw * 0.55, y - mw * 0.45, x + mw * 0.55, y + mw * 0.55], fill=col)
+        draw.ellipse([x - mw * 0.52, y - mw * 0.42, x + mw * 0.52, y + mw * 0.52], fill=col)
     elif mouth_id == 2:
-        # Sourire en D / joyeux
-        draw.pieslice([x - mw * 0.8, y - mw * 0.6, x + mw * 0.8, y + mw * 0.7], start=0, end=180, fill=col)
+        draw.pieslice([x - mw * 0.78, y - mw * 0.6, x + mw * 0.78, y + mw * 0.68], start=0, end=180, fill=col)
     else:
-        # Rictus cool / asymétrique
-        draw.line([(x - mw * 0.8, y + size * 0.02), (x + mw * 0.8, y - size * 0.03)], fill=col, width=w)
+        draw.line([(x - mw * 0.78, y + size * 0.02), (x + mw * 0.78, y - size * 0.03)], fill=col, width=w)
 
 
 def _motif_note(draw, cx, cy, size, color):
-    """Note de musique (croche)."""
     w = max(2, int(size * 0.10))
     rx = size * 0.24
     ry = size * 0.17
@@ -203,7 +220,6 @@ def _motif_note(draw, cx, cy, size, color):
 
 
 def _motif_star(draw, cx, cy, size, color):
-    """Étoile à 5 branches."""
     w = max(2, int(size * 0.08))
     r_outer = size * 0.48
     r_inner = size * 0.21
@@ -217,7 +233,6 @@ def _motif_star(draw, cx, cy, size, color):
 
 
 def _motif_heart(draw, cx, cy, size, color):
-    """Cœur plein."""
     r = size * 0.22
     draw.ellipse([cx - r * 1.35, cy - r * 0.85, cx + r * 0.15, cy + r * 0.65], fill=color)
     draw.ellipse([cx - r * 0.15, cy - r * 0.85, cx + r * 1.35, cy + r * 0.65], fill=color)
@@ -228,7 +243,6 @@ def _motif_heart(draw, cx, cy, size, color):
 
 
 def _motif_vinyl(draw, cx, cy, size, color):
-    """Mini vinyle."""
     r = size * 0.44
     w = max(2, int(size * 0.07))
     draw.ellipse([cx - r, cy - r, cx + r, cy + r], outline=color, width=w)
@@ -239,7 +253,6 @@ def _motif_vinyl(draw, cx, cy, size, color):
 
 
 def _motif_bolt(draw, cx, cy, size, color):
-    """Éclair."""
     s = size * 0.48
     pts = [
         (cx + s * 0.15, cy - s),
@@ -253,7 +266,6 @@ def _motif_bolt(draw, cx, cy, size, color):
 
 
 def _motif_wave(draw, cx, cy, size, color):
-    """Barres d'onde audio."""
     bar_w = max(3, int(size * 0.11))
     gap = max(3, int(size * 0.08))
     heights = [0.35, 0.75, 1.0, 0.65, 0.40]
@@ -269,14 +281,12 @@ def _motif_wave(draw, cx, cy, size, color):
 
 
 def _motif_diamond(draw, cx, cy, size, color):
-    """Losange."""
     r = size * 0.45
     pts = [(cx, cy - r), (cx + r * 0.85, cy), (cx, cy + r), (cx - r * 0.85, cy)]
     draw.polygon(pts, fill=color)
 
 
 def _draw_side_motif(draw, cx, cy, size, kind_id, color, shadow_offset=(0, 0), force_color=None):
-    """Dessine un petit motif autour du visage."""
     col = force_color or color
     ox, oy = shadow_offset
     x, y = cx + ox, cy + oy
@@ -286,8 +296,8 @@ def _draw_side_motif(draw, cx, cy, size, kind_id, color, shadow_offset=(0, 0), f
 
 def generate_cover_image(artist, title, format_name, output_path):
     """
-    Génère une pochette 500x500 WebP très légère (< 50 Ko, ~10-18 Ko)
-    avec fond dégradé radial sombre au centre et grand visage vectoriel centré.
+    Génère une pochette 500x500 WebP légère (< 50 Ko) avec dégradé radial inversé
+    (centre sombre, bords vifs), visage 'tête-support' centré et motifs latéraux.
     """
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
 
@@ -296,13 +306,14 @@ def generate_cover_image(artist, title, format_name, output_path):
     raw_fmt = html.unescape(format_name or "").lower()
 
     if "cd" in raw_fmt:
+        media_kind = "cd"
         label_badge = "CD AUDIO"
     elif "cassette" in raw_fmt or "k7" in raw_fmt:
+        media_kind = "cassette"
         label_badge = "CASSETTE"
-    elif "vinyle" in raw_fmt or "33t" in raw_fmt or "45t" in raw_fmt or "lp" in raw_fmt:
-        label_badge = "DISQUE VINYLE"
     else:
-        label_badge = "MUSIQUE"
+        media_kind = "vinyl"
+        label_badge = "DISQUE VINYLE"
 
     width, height = 500, 500
     seed_str = f"{artist_clean}|{title_clean}".encode("utf-8")
@@ -325,11 +336,9 @@ def generate_cover_image(artist, title, format_name, output_path):
         b_c = int(b1 * (1 - ratio) + b2 * ratio)
         draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(r_c, g_c, b_c))
 
-    # Calque RGBA pour les éléments vectoriels contrastés et leur ombre
     overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     ov_draw = ImageDraw.Draw(overlay)
 
-    # Palette percutante (quasi opaque : alpha = 235)
     palette = [
         (0, 235, 255, 235),   # Cyan
         (255, 210, 0, 235),   # Jaune doré
@@ -347,33 +356,31 @@ def generate_cover_image(artist, title, format_name, output_path):
     face_color = palette[idx_face]
     acc_color = palette[idx_acc]
     feat_color = palette[idx_feat]
-    # Contraste fort pour les traits du visage : sombre si la peau est très claire, sinon blanc/sombre
+
     lum = 0.299 * face_color[0] + 0.587 * face_color[1] + 0.114 * face_color[2]
     detail_color = (20, 20, 25, 245) if lum > 165 else (255, 255, 255, 245)
 
-    head_style = int(h[10:12], 16) % 4
+    variant_id = int(h[10:12], 16) % 4
     acc_style = int(h[12:14], 16) % 5
     eye_style = int(h[14:16], 16) % 4
     nose_style = int(h[16:18], 16) % 3
     mouth_style = int(h[18:20], 16) % 4
 
-    # Grand visage centré (légèrement remonté pour laisser de la place au badge bas gauche)
     face_cx, face_cy = 250, 245
     face_size = 250
 
     # 1. Oreilles + ombre
-    _draw_shadowed(ov_draw, _draw_ears, face_cx, face_cy, face_size, feat_color)
-    # 2. Forme de tête + ombre
-    _draw_shadowed(ov_draw, _draw_head_shape, face_cx, face_cy, face_size, head_style, face_color)
+    _draw_shadowed(ov_draw, _draw_ears, face_cx, face_cy, face_size, media_kind, feat_color)
+    # 2. Tête-support (vinyle, CD ou cassette) + ombre
+    _draw_shadowed(ov_draw, _draw_media_head, face_cx, face_cy, face_size, media_kind, variant_id, face_color, acc_color)
     # 3. Coiffure / casque / lunettes + ombre
-    _draw_shadowed(ov_draw, _draw_hair_or_accessory, face_cx, face_cy, face_size, acc_style, acc_color, feat_color)
+    _draw_shadowed(ov_draw, _draw_hair_or_accessory, face_cx, face_cy, face_size, media_kind, acc_style, acc_color, feat_color)
     # 4. Yeux, nez, bouche
     _draw_eyes(ov_draw, face_cx, face_cy, face_size, eye_style, detail_color)
     _draw_nose(ov_draw, face_cx, face_cy, face_size, nose_style, detail_color)
     _draw_mouth(ov_draw, face_cx, face_cy, face_size, mouth_style, detail_color)
 
-
-    # Motifs secondaires autour du visage (hors macaron OCCASION et badge bas gauche)
+    # 5. Motifs secondaires autour du visage
     side_spots = [
         (78, 95, 36),
         (85, 365, 34),
@@ -384,22 +391,20 @@ def generate_cover_image(artist, title, format_name, output_path):
         m_col = palette[(idx_acc + 1 + idx) % len(palette)]
         _draw_shadowed(ov_draw, _draw_side_motif, mx, my, msize, kind_id, m_col, shadow_offset=(3, 3), shadow_alpha=140)
 
-    
     img = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
     draw = ImageDraw.Draw(img)
 
-    # Polices badges
     try:
         font_badge = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 11)
         font_icon = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 10)
     except Exception:
         font_badge = font_icon = ImageFont.load_default()
 
-    # Macaron OCCASION (haut droite)
+    # Macaron OCCASION
     draw.ellipse([390, 30, 470, 110], fill=(255, 204, 0))
     draw.text((430, 70), "OCCASION", fill=(0, 0, 0), font=font_badge, anchor="mm")
 
-    # Badge format (bas gauche)
+    # Badge format bas gauche
     draw.rounded_rectangle(
         [25, 445, 185, 475],
         radius=6,
@@ -408,10 +413,10 @@ def generate_cover_image(artist, title, format_name, output_path):
         width=1,
     )
 
-    if "cd" in raw_fmt:
+    if media_kind == "cd":
         draw.ellipse([35, 454, 51, 466], outline=(255, 255, 255), width=1)
         draw.ellipse([41, 459, 45, 461], fill=(255, 255, 255))
-    elif "cassette" in raw_fmt or "k7" in raw_fmt:
+    elif media_kind == "cassette":
         draw.rectangle([35, 455, 51, 465], outline=(255, 255, 255), width=1)
     else:
         draw.ellipse([35, 454, 51, 466], outline=(255, 255, 255), width=1)
@@ -419,14 +424,13 @@ def generate_cover_image(artist, title, format_name, output_path):
 
     draw.text((58, 460), label_badge, fill=(255, 255, 255), font=font_icon, anchor="lm")
 
-    img.save(output_path, "WEBP", quality=48, method=6)
-    
     quality = 48
     img.save(output_path, "WEBP", quality=quality, method=6)
     while os.path.getsize(output_path) > 50 * 1024 and quality > 20:
         quality -= 6
         img.save(output_path, "WEBP", quality=quality, method=6)
         
+
 
 
 def slugify(text):
