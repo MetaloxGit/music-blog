@@ -28,6 +28,37 @@ GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")
 
 
 
+def detect_dominant_format(format_input):
+    """
+    Détermine le support dominant ('vinyl', 'cd' ou 'cassette') et le badge associé
+    à partir d'une chaîne ou d'une collection de formats d'un article.
+    """
+    if isinstance(format_input, (list, tuple, set)):
+        combined = " ".join(str(x) for x in format_input if x)
+    else:
+        combined = str(format_input or "")
+
+    text = html.unescape(combined).lower()
+    scores = {"vinyl": 0, "cd": 0, "cassette": 0}
+
+    for pat in [r"\bvinyle\b", r"\bvinyl\b", r"\b33\s*t\b", r"\b45\s*t\b", r"\blp\b", r"\bep\b", r"\b12\"\b", r"\b7\"\b"]:
+        scores["vinyl"] += len(re.findall(pat, text))
+    for pat in [r"\bcd\b", r"\bcd-rom\b", r"\bcompact disc\b", r"\bdigipack\b", r"\bdigipak\b"]:
+        scores["cd"] += len(re.findall(pat, text))
+    for pat in [r"\bcassette\b", r"\bk7\b", r"\bmc\b", r"\btape\b"]:
+        scores["cassette"] += len(re.findall(pat, text))
+
+    best_kind = max(scores, key=lambda k: scores[k])
+    if scores[best_kind] == 0:
+        best_kind = "vinyl"
+
+    badges = {
+        "vinyl": "DISQUE VINYLE",
+        "cd": "CD AUDIO",
+        "cassette": "CASSETTE",
+    }
+    return best_kind, badges[best_kind]
+
 
 def _draw_shadowed(ov_draw, draw_fn, *args, shadow_offset=(4, 4), shadow_alpha=155, **kwargs):
     """Dessine une forme vectorielle avec une ombre portée noire pour le relief."""
@@ -37,10 +68,7 @@ def _draw_shadowed(ov_draw, draw_fn, *args, shadow_offset=(4, 4), shadow_alpha=1
 
 
 def _draw_media_head(draw, cx, cy, size, media_kind, variant_id, color, accent_color, shadow_offset=(0, 0), force_color=None):
-    """
-    Dessine une 'tête-support' (vinyle, CD ou cassette) tout en gardant
-    une silhouette lisible et intrigante.
-    """
+    """Dessine une tête-support (vinyle, CD ou cassette)."""
     col = force_color or color
     acc = force_color or accent_color
     ox, oy = shadow_offset
@@ -48,49 +76,46 @@ def _draw_media_head(draw, cx, cy, size, media_kind, variant_id, color, accent_c
     r = size * 0.46
 
     if media_kind == "vinyl":
-        # Disque vinyle comme tête
         draw.ellipse([x - r, y - r, x + r, y + r], fill=col)
         groove_col = (0, 0, 0, 65) if force_color is None else col
         step = 14 if variant_id % 2 == 0 else 19
         for gr in range(int(r * 0.88), int(r * 0.36), -step):
             draw.ellipse([x - gr, y - gr, x + gr, y + gr], outline=groove_col, width=2)
-        # Label central du vinyle
         lr = r * 0.33
         draw.ellipse([x - lr, y - lr, x + lr, y + lr], fill=acc)
         hr = r * 0.07
         draw.ellipse([x - hr, y - hr, x + hr, y + hr], fill=(20, 20, 25, 220) if force_color is None else col)
 
     elif media_kind == "cd":
-        # Disque CD comme tête avec anneau intérieur et reflet graphique
         draw.ellipse([x - r, y - r, x + r, y + r], fill=col)
         ring_col = (255, 255, 255, 110) if force_color is None else col
         draw.ellipse([x - r * 0.84, y - r * 0.84, x + r * 0.84, y + r * 0.84], outline=ring_col, width=2)
         ir = r * 0.28
         draw.ellipse([x - ir, y - ir, x + ir, y + ir], fill=acc)
-        # Bande lumineuse diagonale façon reflet CD
         if force_color is None:
-            draw.pieslice([x - r, y - r, x + r, y + r], start=210 + (variant_id * 25) % 90, end=255 + (variant_id * 25) % 90, fill=(255, 255, 255, 55))
+            start_a = 210 + (variant_id * 25) % 90
+            draw.pieslice([x - r, y - r, x + r, y + r], start=start_a, end=start_a + 45, fill=(255, 255, 255, 55))
 
     else:
-        # Cassette audio comme tête avec deux bobines évoquant le regard/structure
         w_box = size * 0.96
         h_box = size * 0.68
         rad = max(10, int(size * 0.08))
         draw.rounded_rectangle([x - w_box / 2, y - h_box / 2, x + w_box / 2, y + h_box / 2], radius=rad, fill=col)
-        # Fenêtre centrale de cassette
         win_w = w_box * 0.64
         win_h = h_box * 0.34
         win_y = y - h_box * 0.06
         draw.rounded_rectangle([x - win_w / 2, win_y - win_h / 2, x + win_w / 2, win_y + win_h / 2], radius=6, fill=acc)
-        # Deux bobines gauche / droite
         reel_r = h_box * 0.14
         for sx in (-w_box * 0.18, w_box * 0.18):
             draw.ellipse([x + sx - reel_r, win_y - reel_r, x + sx + reel_r, win_y + reel_r], fill=col)
-            draw.ellipse([x + sx - reel_r * 0.45, win_y - reel_r * 0.45, x + sx + reel_r * 0.45, win_y + reel_r * 0.45], fill=(20, 20, 25, 210) if force_color is None else col)
+            draw.ellipse(
+                [x + sx - reel_r * 0.45, win_y - reel_r * 0.45, x + sx + reel_r * 0.45, win_y + reel_r * 0.45],
+                fill=(20, 20, 25, 210) if force_color is None else col,
+            )
 
 
 def _draw_ears(draw, cx, cy, size, media_kind, color, shadow_offset=(0, 0), force_color=None):
-    """Dessine des oreilles latérales discrètes (surtout sur cassette ou variantes)."""
+    """Dessine des oreilles latérales discrètes."""
     if media_kind == "vinyl":
         return
     col = force_color or color
@@ -103,7 +128,7 @@ def _draw_ears(draw, cx, cy, size, media_kind, color, shadow_offset=(0, 0), forc
 
 
 def _draw_hair_or_accessory(draw, cx, cy, size, media_kind, acc_id, color, accent_color, shadow_offset=(0, 0), force_color=None):
-    """Ajoute coiffure, casque audio ou lunettes sans cacher la lecture du visage."""
+    """Ajoute coiffure, casque audio ou lunettes."""
     col = force_color or color
     acc = force_color or accent_color
     ox, oy = shadow_offset
@@ -111,7 +136,6 @@ def _draw_hair_or_accessory(draw, cx, cy, size, media_kind, acc_id, color, accen
     top_y = y - (size * 0.34 if media_kind == "cassette" else size * 0.46)
 
     if acc_id == 0:
-        # Crête haute
         pts = [
             (x - size * 0.22, top_y + size * 0.05),
             (x - size * 0.12, top_y - size * 0.28),
@@ -121,12 +145,10 @@ def _draw_hair_or_accessory(draw, cx, cy, size, media_kind, acc_id, color, accen
         ]
         draw.polygon(pts, fill=acc)
     elif acc_id == 1:
-        # Arceau casque DJ / studio
         arc_r = size * 0.48
         w = max(5, int(size * 0.06))
         draw.arc([x - arc_r, y - arc_r, x + arc_r, y + arc_r], start=185, end=355, fill=acc, width=w)
     elif acc_id == 2:
-        # Lunettes rétro larges
         gw, gh = size * 0.18, size * 0.12
         gy = y - size * 0.07
         w = max(3, int(size * 0.03))
@@ -134,23 +156,55 @@ def _draw_hair_or_accessory(draw, cx, cy, size, media_kind, acc_id, color, accen
         draw.rounded_rectangle([x + size * 0.27 - gw, gy - gh / 2, x + size * 0.27, gy + gh / 2], radius=5, outline=acc, width=w)
         draw.line([(x - size * 0.27 + gw, gy), (x + size * 0.27 - gw, gy)], fill=acc, width=w)
     elif acc_id == 3:
-        # Bandeau / mèche frontale
         draw.rounded_rectangle([x - size * 0.34, top_y - size * 0.04, x + size * 0.34, top_y + size * 0.08], radius=6, fill=acc)
     else:
-        # Visière / casquette stylisée
         draw.pieslice([x - size * 0.42, top_y - size * 0.12, x + size * 0.42, top_y + size * 0.28], start=180, end=360, fill=acc)
 
 
-def _draw_eyes(draw, cx, cy, size, eye_id, color, shadow_offset=(0, 0), force_color=None):
-    """Dessine des yeux très lisibles pour ancrer immédiatement le visage."""
-    col = force_color or color
+def _draw_eyes(draw, cx, cy, size, face_mode, eye_id, detail_color, mask_color, shadow_offset=(0, 0), force_color=None):
+    """
+    Dessine les yeux selon le mode :
+    - 'standard' : 2 yeux expressifs
+    - 'cyclops'  : 1 grand œil central intrigant
+    - 'mask'     : masque/bandeau couvrant le regard avec fentes/yeux contrastés
+    """
+    col = force_color or detail_color
+    mcol = force_color or mask_color
     ox, oy = shadow_offset
     x, y = cx + ox, cy + oy - size * 0.07
-    ex = size * 0.165
-    r = size * 0.062
     w = max(3, int(size * 0.032))
 
-    # Petit halo sombre léger pour garantir la lecture même sur fond clair
+    if face_mode == "cyclops":
+        r_outer = size * 0.135
+        r_pupil = size * 0.055
+        if force_color is None:
+            draw.ellipse([x - r_outer * 1.15, y - r_outer * 1.15, x + r_outer * 1.15, y + r_outer * 1.15], fill=(0, 0, 0, 110))
+        draw.ellipse([x - r_outer, y - r_outer, x + r_outer, y + r_outer], fill=mcol)
+        if force_color is None:
+            # Iris contrasté puis pupille
+            draw.ellipse([x - r_outer * 0.72, y - r_outer * 0.72, x + r_outer * 0.72, y + r_outer * 0.72], fill=(255, 255, 255, 235))
+            draw.ellipse([x - r_pupil, y - r_pupil, x + r_pupil, y + r_pupil], fill=col)
+            if eye_id % 2 == 1:
+                draw.line([(x - r_outer * 1.25, y - r_outer * 1.25), (x + r_outer * 1.25, y - r_outer * 0.95)], fill=col, width=w)
+        return
+
+    if face_mode == "mask":
+        mw = size * 0.74
+        mh = size * 0.22
+        draw.rounded_rectangle([x - mw / 2, y - mh / 2, x + mw / 2, y + mh / 2], radius=int(mh * 0.45), fill=mcol)
+        ex = size * 0.165
+        r = size * 0.055
+        if force_color is None:
+            # Découpe claire / œil perçant dans le masque
+            draw.ellipse([x - ex - r * 1.2, y - r * 1.1, x - ex + r * 1.2, y + r * 1.1], fill=(255, 255, 255, 235))
+            draw.ellipse([x + ex - r * 1.2, y - r * 1.1, x + ex + r * 1.2, y + r * 1.1], fill=(255, 255, 255, 235))
+            draw.ellipse([x - ex - r * 0.55, y - r * 0.55, x - ex + r * 0.55, y + r * 0.55], fill=col)
+            draw.ellipse([x + ex - r * 0.55, y - r * 0.55, x + ex + r * 0.55, y + r * 0.55], fill=col)
+        return
+
+    # Mode 'standard' (2 yeux)
+    ex = size * 0.165
+    r = size * 0.062
     if force_color is None:
         halo = (0, 0, 0, 90)
         for sx in (-ex, ex):
@@ -172,20 +226,20 @@ def _draw_eyes(draw, cx, cy, size, eye_id, color, shadow_offset=(0, 0), force_co
         draw.line([(x + ex + r * 1.4, y - r * 1.6), (x + ex - r * 1.2, y - r * 1.1)], fill=col, width=w)
 
 
-def _draw_nose(draw, cx, cy, size, nose_id, color, shadow_offset=(0, 0), force_color=None):
-    """Dessine le nez."""
+def _draw_nose(draw, cx, cy, size, face_mode, nose_id, color, shadow_offset=(0, 0), force_color=None):
+    """Dessine le nez (allégé en mode cyclope pour garder la lisibilité)."""
     col = force_color or color
     ox, oy = shadow_offset
-    x, y = cx + ox, cy + oy + size * 0.04
+    x, y = cx + ox, cy + oy + (size * 0.08 if face_mode == "cyclops" else size * 0.04)
     w = max(3, int(size * 0.032))
 
     if nose_id == 0:
-        draw.line([(x, y - size * 0.07), (x + size * 0.055, y + size * 0.055), (x - size * 0.025, y + size * 0.075)], fill=col, width=w)
+        draw.line([(x, y - size * 0.06), (x + size * 0.05, y + size * 0.05), (x - size * 0.02, y + size * 0.07)], fill=col, width=w)
     elif nose_id == 1:
-        r = size * 0.05
-        draw.ellipse([x - r, y - r * 0.5, x + r, y + r * 1.0], fill=col)
+        r = size * 0.045
+        draw.ellipse([x - r, y - r * 0.5, x + r, y + r * 0.9], fill=col)
     else:
-        pts = [(x, y - size * 0.055), (x + size * 0.065, y + size * 0.065), (x - size * 0.065, y + size * 0.065)]
+        pts = [(x, y - size * 0.05), (x + size * 0.06, y + size * 0.06), (x - size * 0.06, y + size * 0.06)]
         draw.polygon(pts, fill=col)
 
 
@@ -193,7 +247,7 @@ def _draw_mouth(draw, cx, cy, size, mouth_id, color, shadow_offset=(0, 0), force
     """Dessine la bouche pour l'expression."""
     col = force_color or color
     ox, oy = shadow_offset
-    x, y = cx + ox, cy + oy + size * 0.20
+    x, y = cx + ox, cy + oy + size * 0.21
     mw = size * 0.19
     w = max(3, int(size * 0.038))
 
@@ -296,30 +350,21 @@ def _draw_side_motif(draw, cx, cy, size, kind_id, color, shadow_offset=(0, 0), f
 
 def generate_cover_image(artist, title, format_name, output_path):
     """
-    Génère une pochette 500x500 WebP légère (< 50 Ko) avec dégradé radial inversé
-    (centre sombre, bords vifs), visage 'tête-support' centré et motifs latéraux.
+    Génère une pochette 500x500 WebP légère (< 50 Ko) avec dégradé radial inversé,
+    tête-support adaptée au format dominant de l'article, variantes cyclope/masque
+    et motifs latéraux.
     """
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
 
     artist_clean = html.unescape(artist or "Artiste Inconnu")
     title_clean = html.unescape(title or "Album")
-    raw_fmt = html.unescape(format_name or "").lower()
-
-    if "cd" in raw_fmt:
-        media_kind = "cd"
-        label_badge = "CD AUDIO"
-    elif "cassette" in raw_fmt or "k7" in raw_fmt:
-        media_kind = "cassette"
-        label_badge = "CASSETTE"
-    else:
-        media_kind = "vinyl"
-        label_badge = "DISQUE VINYLE"
+    media_kind, label_badge = detect_dominant_format(format_name)
 
     width, height = 500, 500
     seed_str = f"{artist_clean}|{title_clean}".encode("utf-8")
     h = hashlib.md5(seed_str).hexdigest()
 
-    # Dégradé radial inversé : centre sombre, bords colorés
+    # Dégradé radial inversé : centre sombre, bords vifs
     r2, g2, b2 = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
     r2, g2, b2 = min(215, r2 + 55), min(215, g2 + 55), min(215, b2 + 55)
     r1, g1, b1 = int(r2 * 0.14), int(g2 * 0.14), int(b2 * 0.14)
@@ -360,27 +405,36 @@ def generate_cover_image(artist, title, format_name, output_path):
     lum = 0.299 * face_color[0] + 0.587 * face_color[1] + 0.114 * face_color[2]
     detail_color = (20, 20, 25, 245) if lum > 165 else (255, 255, 255, 245)
 
-    variant_id = int(h[10:12], 16) % 4
+    # Mode du visage : ~50% standard, ~25% cyclope, ~25% masque
+    mode_roll = int(h[10:12], 16) % 4
+    if mode_roll == 1:
+        face_mode = "cyclops"
+    elif mode_roll == 2:
+        face_mode = "mask"
+    else:
+        face_mode = "standard"
+
+    variant_id = int(h[11:13], 16) % 4
     acc_style = int(h[12:14], 16) % 5
-    eye_style = int(h[14:16], 16) % 4
-    nose_style = int(h[16:18], 16) % 3
-    mouth_style = int(h[18:20], 16) % 4
+    eye_id = int(h[14:16], 16) % 4
+    nose_id = int(h[16:18], 16) % 3
+    mouth_id = int(h[18:20], 16) % 4
 
     face_cx, face_cy = 250, 245
     face_size = 250
 
     # 1. Oreilles + ombre
     _draw_shadowed(ov_draw, _draw_ears, face_cx, face_cy, face_size, media_kind, feat_color)
-    # 2. Tête-support (vinyle, CD ou cassette) + ombre
+    # 2. Tête-support adaptée au format dominant + ombre
     _draw_shadowed(ov_draw, _draw_media_head, face_cx, face_cy, face_size, media_kind, variant_id, face_color, acc_color)
     # 3. Coiffure / casque / lunettes + ombre
     _draw_shadowed(ov_draw, _draw_hair_or_accessory, face_cx, face_cy, face_size, media_kind, acc_style, acc_color, feat_color)
-    # 4. Yeux, nez, bouche
-    _draw_eyes(ov_draw, face_cx, face_cy, face_size, eye_style, detail_color)
-    _draw_nose(ov_draw, face_cx, face_cy, face_size, nose_style, detail_color)
-    _draw_mouth(ov_draw, face_cx, face_cy, face_size, mouth_style, detail_color)
+    # 4. Yeux (standard / cyclope / masque), nez, bouche
+    _draw_shadowed(ov_draw, _draw_eyes, face_cx, face_cy, face_size, face_mode, eye_id, detail_color, acc_color)
+    _draw_nose(ov_draw, face_cx, face_cy, face_size, face_mode, nose_id, detail_color)
+    _draw_mouth(ov_draw, face_cx, face_cy, face_size, mouth_id, detail_color)
 
-    # 5. Motifs secondaires autour du visage
+    # 5. Motifs latéraux autour du visage
     side_spots = [
         (78, 95, 36),
         (85, 365, 34),
@@ -404,7 +458,7 @@ def generate_cover_image(artist, title, format_name, output_path):
     draw.ellipse([390, 30, 470, 110], fill=(255, 204, 0))
     draw.text((430, 70), "OCCASION", fill=(0, 0, 0), font=font_badge, anchor="mm")
 
-    # Badge format bas gauche
+    # Badge format dominant bas gauche
     draw.rounded_rectangle(
         [25, 445, 185, 475],
         radius=6,
@@ -429,6 +483,9 @@ def generate_cover_image(artist, title, format_name, output_path):
     while os.path.getsize(output_path) > 50 * 1024 and quality > 20:
         quality -= 6
         img.save(output_path, "WEBP", quality=quality, method=6)
+
+
+
         
 
 
@@ -968,8 +1025,15 @@ def main():
     first_title = first_p.get("title", "")
     first_format = first_p.get("format", "Occasion")
 
+    # Formats de tous les disques de l'artiste pour détecter le support dominant
+    formats_list = [
+        p.get("format", "") for p in target_products if isinstance(p, dict) and p.get("format")
+    ]
+    format_source = formats_list if formats_list else first_format
+
     # 1. Création de l'image WebP sur le disque
-    generate_cover_image(target_artist, first_title, first_format, image_abs_path)
+    generate_cover_image(target_artist, first_title, format_source, image_abs_path)
+
 
     # 2. Lien Markdown vers l'image
     image_alt = f"{target_artist} - {first_title} ({first_format})"
