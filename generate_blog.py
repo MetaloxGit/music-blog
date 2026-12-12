@@ -10,6 +10,7 @@ import zipfile
 import hashlib
 import math
 import os
+import textwrap
 from datetime import datetime
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -27,462 +28,149 @@ GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")
 
 
 
-
-def detect_dominant_format(format_input):
-    """
-    Détermine le support dominant ('vinyl', 'cd' ou 'cassette') et le badge associé
-    à partir d'une chaîne ou d'une collection de formats d'un article.
-    """
-    if isinstance(format_input, (list, tuple, set)):
-        combined = " ".join(str(x) for x in format_input if x)
-    else:
-        combined = str(format_input or "")
-
-    text = html.unescape(combined).lower()
-    scores = {"vinyl": 0, "cd": 0, "cassette": 0}
-
-    for pat in [r"\bvinyle\b", r"\bvinyl\b", r"\b33\s*t\b", r"\b45\s*t\b", r"\blp\b", r"\bep\b", r"\b12\"\b", r"\b7\"\b"]:
-        scores["vinyl"] += len(re.findall(pat, text))
-    for pat in [r"\bcd\b", r"\bcd-rom\b", r"\bcompact disc\b", r"\bdigipack\b", r"\bdigipak\b"]:
-        scores["cd"] += len(re.findall(pat, text))
-    for pat in [r"\bcassette\b", r"\bk7\b", r"\bmc\b", r"\btape\b"]:
-        scores["cassette"] += len(re.findall(pat, text))
-
-    best_kind = max(scores, key=lambda k: scores[k])
-    if scores[best_kind] == 0:
-        best_kind = "vinyl"
-
-    badges = {
-        "vinyl": "DISQUE VINYLE",
-        "cd": "CD AUDIO",
-        "cassette": "CASSETTE",
-    }
-    return best_kind, badges[best_kind]
-
-
-def _draw_shadowed(ov_draw, draw_fn, *args, shadow_offset=(4, 4), shadow_alpha=155, **kwargs):
-    """Dessine une forme vectorielle avec une ombre portée noire pour le relief."""
-    shadow_col = (0, 0, 0, shadow_alpha)
-    draw_fn(ov_draw, *args, shadow_offset=shadow_offset, force_color=shadow_col, **kwargs)
-    draw_fn(ov_draw, *args, shadow_offset=(0, 0), force_color=None, **kwargs)
-
-
-def _draw_media_head(draw, cx, cy, size, media_kind, variant_id, color, accent_color, shadow_offset=(0, 0), force_color=None):
-    """Dessine une tête-support (vinyle, CD ou cassette)."""
-    col = force_color or color
-    acc = force_color or accent_color
-    ox, oy = shadow_offset
-    x, y = cx + ox, cy + oy
-    r = size * 0.46
-
-    if media_kind == "vinyl":
-        draw.ellipse([x - r, y - r, x + r, y + r], fill=col)
-        groove_col = (0, 0, 0, 65) if force_color is None else col
-        step = 14 if variant_id % 2 == 0 else 19
-        for gr in range(int(r * 0.88), int(r * 0.36), -step):
-            draw.ellipse([x - gr, y - gr, x + gr, y + gr], outline=groove_col, width=2)
-        lr = r * 0.33
-        draw.ellipse([x - lr, y - lr, x + lr, y + lr], fill=acc)
-        hr = r * 0.07
-        draw.ellipse([x - hr, y - hr, x + hr, y + hr], fill=(20, 20, 25, 220) if force_color is None else col)
-
-    elif media_kind == "cd":
-        draw.ellipse([x - r, y - r, x + r, y + r], fill=col)
-        ring_col = (255, 255, 255, 110) if force_color is None else col
-        draw.ellipse([x - r * 0.84, y - r * 0.84, x + r * 0.84, y + r * 0.84], outline=ring_col, width=2)
-        ir = r * 0.28
-        draw.ellipse([x - ir, y - ir, x + ir, y + ir], fill=acc)
-        if force_color is None:
-            start_a = 210 + (variant_id * 25) % 90
-            draw.pieslice([x - r, y - r, x + r, y + r], start=start_a, end=start_a + 45, fill=(255, 255, 255, 55))
-
-    else:
-        w_box = size * 0.96
-        h_box = size * 0.68
-        rad = max(10, int(size * 0.08))
-        draw.rounded_rectangle([x - w_box / 2, y - h_box / 2, x + w_box / 2, y + h_box / 2], radius=rad, fill=col)
-        win_w = w_box * 0.64
-        win_h = h_box * 0.34
-        win_y = y - h_box * 0.06
-        draw.rounded_rectangle([x - win_w / 2, win_y - win_h / 2, x + win_w / 2, win_y + win_h / 2], radius=6, fill=acc)
-        reel_r = h_box * 0.14
-        for sx in (-w_box * 0.18, w_box * 0.18):
-            draw.ellipse([x + sx - reel_r, win_y - reel_r, x + sx + reel_r, win_y + reel_r], fill=col)
-            draw.ellipse(
-                [x + sx - reel_r * 0.45, win_y - reel_r * 0.45, x + sx + reel_r * 0.45, win_y + reel_r * 0.45],
-                fill=(20, 20, 25, 210) if force_color is None else col,
-            )
-
-
-def _draw_ears(draw, cx, cy, size, media_kind, color, shadow_offset=(0, 0), force_color=None):
-    """Dessine des oreilles latérales discrètes."""
-    if media_kind == "vinyl":
-        return
-    col = force_color or color
-    ox, oy = shadow_offset
-    x, y = cx + ox, cy + oy
-    ew, eh = size * 0.075, size * 0.12
-    offset_x = size * 0.49 if media_kind == "cassette" else size * 0.46
-    draw.ellipse([x - offset_x - ew, y - eh, x - offset_x + ew, y + eh], fill=col)
-    draw.ellipse([x + offset_x - ew, y - eh, x + offset_x + ew, y + eh], fill=col)
-
-
-def _draw_hair_or_accessory(draw, cx, cy, size, media_kind, acc_id, color, accent_color, shadow_offset=(0, 0), force_color=None):
-    """Ajoute coiffure, casque audio ou lunettes."""
-    col = force_color or color
-    acc = force_color or accent_color
-    ox, oy = shadow_offset
-    x, y = cx + ox, cy + oy
-    top_y = y - (size * 0.34 if media_kind == "cassette" else size * 0.46)
-
-    if acc_id == 0:
-        pts = [
-            (x - size * 0.22, top_y + size * 0.05),
-            (x - size * 0.12, top_y - size * 0.28),
-            (x, top_y - size * 0.04),
-            (x + size * 0.06, top_y - size * 0.32),
-            (x + size * 0.22, top_y + size * 0.05),
-        ]
-        draw.polygon(pts, fill=acc)
-    elif acc_id == 1:
-        arc_r = size * 0.48
-        w = max(5, int(size * 0.06))
-        draw.arc([x - arc_r, y - arc_r, x + arc_r, y + arc_r], start=185, end=355, fill=acc, width=w)
-    elif acc_id == 2:
-        gw, gh = size * 0.18, size * 0.12
-        gy = y - size * 0.07
-        w = max(3, int(size * 0.03))
-        draw.rounded_rectangle([x - size * 0.27, gy - gh / 2, x - size * 0.27 + gw, gy + gh / 2], radius=5, outline=acc, width=w)
-        draw.rounded_rectangle([x + size * 0.27 - gw, gy - gh / 2, x + size * 0.27, gy + gh / 2], radius=5, outline=acc, width=w)
-        draw.line([(x - size * 0.27 + gw, gy), (x + size * 0.27 - gw, gy)], fill=acc, width=w)
-    elif acc_id == 3:
-        draw.rounded_rectangle([x - size * 0.34, top_y - size * 0.04, x + size * 0.34, top_y + size * 0.08], radius=6, fill=acc)
-    else:
-        draw.pieslice([x - size * 0.42, top_y - size * 0.12, x + size * 0.42, top_y + size * 0.28], start=180, end=360, fill=acc)
-
-
-def _draw_eyes(draw, cx, cy, size, face_mode, eye_id, detail_color, mask_color, shadow_offset=(0, 0), force_color=None):
-    """
-    Dessine les yeux selon le mode :
-    - 'standard' : 2 yeux expressifs
-    - 'cyclops'  : 1 grand œil central intrigant
-    - 'mask'     : masque/bandeau couvrant le regard avec fentes/yeux contrastés
-    """
-    col = force_color or detail_color
-    mcol = force_color or mask_color
-    ox, oy = shadow_offset
-    x, y = cx + ox, cy + oy - size * 0.07
-    w = max(3, int(size * 0.032))
-
-    if face_mode == "cyclops":
-        r_outer = size * 0.135
-        r_pupil = size * 0.055
-        if force_color is None:
-            draw.ellipse([x - r_outer * 1.15, y - r_outer * 1.15, x + r_outer * 1.15, y + r_outer * 1.15], fill=(0, 0, 0, 110))
-        draw.ellipse([x - r_outer, y - r_outer, x + r_outer, y + r_outer], fill=mcol)
-        if force_color is None:
-            # Iris contrasté puis pupille
-            draw.ellipse([x - r_outer * 0.72, y - r_outer * 0.72, x + r_outer * 0.72, y + r_outer * 0.72], fill=(255, 255, 255, 235))
-            draw.ellipse([x - r_pupil, y - r_pupil, x + r_pupil, y + r_pupil], fill=col)
-            if eye_id % 2 == 1:
-                draw.line([(x - r_outer * 1.25, y - r_outer * 1.25), (x + r_outer * 1.25, y - r_outer * 0.95)], fill=col, width=w)
-        return
-
-    if face_mode == "mask":
-        mw = size * 0.74
-        mh = size * 0.22
-        draw.rounded_rectangle([x - mw / 2, y - mh / 2, x + mw / 2, y + mh / 2], radius=int(mh * 0.45), fill=mcol)
-        ex = size * 0.165
-        r = size * 0.055
-        if force_color is None:
-            # Découpe claire / œil perçant dans le masque
-            draw.ellipse([x - ex - r * 1.2, y - r * 1.1, x - ex + r * 1.2, y + r * 1.1], fill=(255, 255, 255, 235))
-            draw.ellipse([x + ex - r * 1.2, y - r * 1.1, x + ex + r * 1.2, y + r * 1.1], fill=(255, 255, 255, 235))
-            draw.ellipse([x - ex - r * 0.55, y - r * 0.55, x - ex + r * 0.55, y + r * 0.55], fill=col)
-            draw.ellipse([x + ex - r * 0.55, y - r * 0.55, x + ex + r * 0.55, y + r * 0.55], fill=col)
-        return
-
-    # Mode 'standard' (2 yeux)
-    ex = size * 0.165
-    r = size * 0.062
-    if force_color is None:
-        halo = (0, 0, 0, 90)
-        for sx in (-ex, ex):
-            draw.ellipse([x + sx - r * 1.35, y - r * 1.35, x + sx + r * 1.35, y + r * 1.35], fill=halo)
-
-    if eye_id == 0:
-        draw.ellipse([x - ex - r, y - r, x - ex + r, y + r], fill=col)
-        draw.ellipse([x + ex - r, y - r, x + ex + r, y + r], fill=col)
-    elif eye_id == 1:
-        draw.ellipse([x - ex - r, y - r, x - ex + r, y + r], fill=col)
-        draw.arc([x + ex - r * 1.2, y - r * 0.6, x + ex + r * 1.2, y + r * 0.8], start=0, end=180, fill=col, width=w)
-    elif eye_id == 2:
-        draw.arc([x - ex - r * 1.2, y - r, x - ex + r * 1.2, y + r], start=180, end=360, fill=col, width=w)
-        draw.arc([x + ex - r * 1.2, y - r, x + ex + r * 1.2, y + r], start=180, end=360, fill=col, width=w)
-    else:
-        draw.ellipse([x - ex - r * 0.85, y - r * 0.85, x - ex + r * 0.85, y + r * 0.85], fill=col)
-        draw.ellipse([x + ex - r * 0.85, y - r * 0.85, x + ex + r * 0.85, y + r * 0.85], fill=col)
-        draw.line([(x - ex - r * 1.4, y - r * 1.6), (x - ex + r * 1.2, y - r * 1.1)], fill=col, width=w)
-        draw.line([(x + ex + r * 1.4, y - r * 1.6), (x + ex - r * 1.2, y - r * 1.1)], fill=col, width=w)
-
-
-def _draw_nose(draw, cx, cy, size, face_mode, nose_id, color, shadow_offset=(0, 0), force_color=None):
-    """Dessine le nez (allégé en mode cyclope pour garder la lisibilité)."""
-    col = force_color or color
-    ox, oy = shadow_offset
-    x, y = cx + ox, cy + oy + (size * 0.08 if face_mode == "cyclops" else size * 0.04)
-    w = max(3, int(size * 0.032))
-
-    if nose_id == 0:
-        draw.line([(x, y - size * 0.06), (x + size * 0.05, y + size * 0.05), (x - size * 0.02, y + size * 0.07)], fill=col, width=w)
-    elif nose_id == 1:
-        r = size * 0.045
-        draw.ellipse([x - r, y - r * 0.5, x + r, y + r * 0.9], fill=col)
-    else:
-        pts = [(x, y - size * 0.05), (x + size * 0.06, y + size * 0.06), (x - size * 0.06, y + size * 0.06)]
-        draw.polygon(pts, fill=col)
-
-
-def _draw_mouth(draw, cx, cy, size, mouth_id, color, shadow_offset=(0, 0), force_color=None):
-    """Dessine la bouche pour l'expression."""
-    col = force_color or color
-    ox, oy = shadow_offset
-    x, y = cx + ox, cy + oy + size * 0.21
-    mw = size * 0.19
-    w = max(3, int(size * 0.038))
-
-    if mouth_id == 0:
-        draw.arc([x - mw, y - mw * 0.8, x + mw, y + mw * 0.7], start=10, end=170, fill=col, width=w)
-    elif mouth_id == 1:
-        draw.ellipse([x - mw * 0.52, y - mw * 0.42, x + mw * 0.52, y + mw * 0.52], fill=col)
-    elif mouth_id == 2:
-        draw.pieslice([x - mw * 0.78, y - mw * 0.6, x + mw * 0.78, y + mw * 0.68], start=0, end=180, fill=col)
-    else:
-        draw.line([(x - mw * 0.78, y + size * 0.02), (x + mw * 0.78, y - size * 0.03)], fill=col, width=w)
-
-
-def _motif_note(draw, cx, cy, size, color):
-    w = max(2, int(size * 0.10))
-    rx = size * 0.24
-    ry = size * 0.17
-    ny = cy + size * 0.26
-    draw.ellipse([cx - rx * 1.2, ny - ry, cx + rx * 0.6, ny + ry], fill=color)
-    stem_x = cx + rx * 0.6
-    stem_top = cy - size * 0.42
-    draw.line([(stem_x, ny), (stem_x, stem_top)], fill=color, width=w)
-    draw.arc([stem_x, stem_top, stem_x + size * 0.38, stem_top + size * 0.38], start=270, end=90, fill=color, width=w)
-
-
-def _motif_star(draw, cx, cy, size, color):
-    w = max(2, int(size * 0.08))
-    r_outer = size * 0.48
-    r_inner = size * 0.21
-    pts = []
-    for i in range(10):
-        ang = math.radians(i * 36 - 90)
-        r = r_outer if i % 2 == 0 else r_inner
-        pts.append((cx + r * math.cos(ang), cy + r * math.sin(ang)))
-    draw.polygon(pts, fill=color, outline=color)
-    draw.line(pts + [pts[0]], fill=color, width=w)
-
-
-def _motif_heart(draw, cx, cy, size, color):
-    r = size * 0.22
-    draw.ellipse([cx - r * 1.35, cy - r * 0.85, cx + r * 0.15, cy + r * 0.65], fill=color)
-    draw.ellipse([cx - r * 0.15, cy - r * 0.85, cx + r * 1.35, cy + r * 0.65], fill=color)
-    draw.polygon(
-        [(cx - r * 1.28, cy + r * 0.15), (cx + r * 1.28, cy + r * 0.15), (cx, cy + r * 1.55)],
-        fill=color,
-    )
-
-
-def _motif_vinyl(draw, cx, cy, size, color):
-    r = size * 0.44
-    w = max(2, int(size * 0.07))
-    draw.ellipse([cx - r, cy - r, cx + r, cy + r], outline=color, width=w)
-    r2 = r * 0.66
-    draw.ellipse([cx - r2, cy - r2, cx + r2, cy + r2], outline=color, width=max(1, w - 1))
-    r3 = r * 0.24
-    draw.ellipse([cx - r3, cy - r3, cx + r3, cy + r3], fill=color)
-
-
-def _motif_bolt(draw, cx, cy, size, color):
-    s = size * 0.48
-    pts = [
-        (cx + s * 0.15, cy - s),
-        (cx - s * 0.65, cy + s * 0.05),
-        (cx - s * 0.05, cy + s * 0.05),
-        (cx - s * 0.20, cy + s),
-        (cx + s * 0.65, cy - s * 0.10),
-        (cx + s * 0.05, cy - s * 0.10),
+def _build_hooks(artist_display, short_fmt):
+    """Retourne une liste variée d'accroches open loop adaptées au format."""
+    return [
+        f"{artist_display} :\nLe détail caché sur ce {short_fmt}…",
+        f"Pourquoi ce {short_fmt} de {artist_display} intrigue ?",
+        f"{artist_display} :\nL'erreur à éviter en {short_fmt}",
+        f"Ce que cachent les pressages de {artist_display}…",
+        f"{artist_display} :\nComment repérer le bon {short_fmt} ?",
+        f"Faut-il vraiment acheter ce {short_fmt} de {artist_display} ?",
+        f"{artist_display} :\nLe piège classique des collectionneurs",
+        f"Pourquoi les fans s'arrachent ce {short_fmt}…",
+        f"{artist_display} :\nCe que personne ne vérifie avant l'achat",
+        f"Un {short_fmt} de {artist_display} pas comme les autres…",
+        f"{artist_display} :\nBonne affaire ou fausse piste ?",
+        f"Ce détail qui change tout sur {artist_display}…",
+        f"{artist_display} :\nLe secret d'une édition réussie",
+        f"Pourquoi ce pressage de {artist_display} fait parler",
+        f"{artist_display} :\nÀ quoi reconnaître un vrai {short_fmt} ?",
+        f"Le mystère autour de ce {short_fmt} de {artist_display}…",
+        f"{artist_display} :\nCe qu'il faut savoir sur ce tirage",
+        f"Pourquoi ce {short_fmt} divise les amateurs de {artist_display}",
+        f"{artist_display} :\nL'indice discret sur l'étiquette…",
+        f"Faux bon plan ou pépite {short_fmt} ?",
+        f"{artist_display} :\nCe que dit le son sur ce {short_fmt}",
+        f"Pourquoi certains évitent ce {short_fmt} de {artist_display}",
+        f"{artist_display} :\nLe point clé avant de miser",
+        f"Ce qui se cache derrière ce {short_fmt} de {artist_display}…",
+        f"{artist_display} :\nDeux éditions, deux histoires ?",
+        f"Pourquoi ce {short_fmt} attire l'œil des chineurs",
+        f"{artist_display} :\nLe détail qui trahit l'édition…",
+        f"Ce qu'on rate souvent sur {artist_display} en {short_fmt}",
+        f"{artist_display} :\nVaut-il le coup en occasion ?",
+        f"L'énigme de ce {short_fmt} signé {artist_display}…",
     ]
-    draw.polygon(pts, fill=color)
-
-
-def _motif_wave(draw, cx, cy, size, color):
-    bar_w = max(3, int(size * 0.11))
-    gap = max(3, int(size * 0.08))
-    heights = [0.35, 0.75, 1.0, 0.65, 0.40]
-    total_w = len(heights) * bar_w + (len(heights) - 1) * gap
-    start_x = cx - total_w / 2
-    max_h = size * 0.75
-    for i, h_ratio in enumerate(heights):
-        bh = max_h * h_ratio
-        x0 = start_x + i * (bar_w + gap)
-        y0 = cy - bh / 2
-        y1 = cy + bh / 2
-        draw.rounded_rectangle([x0, y0, x0 + bar_w, y1], radius=max(2, bar_w // 2), fill=color)
-
-
-def _motif_diamond(draw, cx, cy, size, color):
-    r = size * 0.45
-    pts = [(cx, cy - r), (cx + r * 0.85, cy), (cx, cy + r), (cx - r * 0.85, cy)]
-    draw.polygon(pts, fill=color)
-
-
-def _draw_side_motif(draw, cx, cy, size, kind_id, color, shadow_offset=(0, 0), force_color=None):
-    col = force_color or color
-    ox, oy = shadow_offset
-    x, y = cx + ox, cy + oy
-    fns = [_motif_note, _motif_star, _motif_bolt, _motif_wave, _motif_heart, _motif_diamond, _motif_vinyl]
-    fns[kind_id % len(fns)](draw, x, y, size, col)
 
 
 def generate_cover_image(artist, title, format_name, output_path):
     """
-    Génère une pochette 500x500 WebP légère (< 50 Ko) avec dégradé radial inversé,
-    tête-support adaptée au format dominant de l'article, variantes cyclope/masque
-    et motifs latéraux.
+    Génère une pochette 500x500 WebP légère (< 20 Ko) avec un grand choix
+    d'accroches open loop et de variations visuelles déterministes.
     """
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
 
-    artist_clean = html.unescape(artist or "Artiste Inconnu")
-    title_clean = html.unescape(title or "Album")
-    media_kind, label_badge = detect_dominant_format(format_name)
+    artist_clean = html.unescape(artist or "Artiste Inconnu").strip()
+    raw_fmt = html.unescape(format_name or "").lower()
+
+    if "cd" in raw_fmt:
+        short_fmt = "CD"
+        default_badge = "ALERTE CD"
+    elif "cassette" in raw_fmt or "k7" in raw_fmt:
+        short_fmt = "K7"
+        default_badge = "RARE K7"
+    else:
+        short_fmt = "VINYLE"
+        default_badge = "GUIDE VINYLE"
 
     width, height = 500, 500
-    seed_str = f"{artist_clean}|{title_clean}".encode("utf-8")
-    h = hashlib.md5(seed_str).hexdigest()
+    h = hashlib.md5(f"{artist_clean}|{title}".encode("utf-8")).hexdigest()
 
-    # Dégradé radial inversé : centre sombre, bords vifs
-    r2, g2, b2 = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
-    r2, g2, b2 = min(215, r2 + 55), min(215, g2 + 55), min(215, b2 + 55)
-    r1, g1, b1 = int(r2 * 0.14), int(g2 * 0.14), int(b2 * 0.14)
-
-    img = Image.new("RGB", (width, height))
-    draw = ImageDraw.Draw(img)
-    cx, cy = width / 2, height / 2
-    max_dist = math.sqrt(cx**2 + cy**2)
-
-    for r in range(int(max_dist), 0, -3):
-        ratio = r / max_dist
-        r_c = int(r1 * (1 - ratio) + r2 * ratio)
-        g_c = int(g1 * (1 - ratio) + g2 * ratio)
-        b_c = int(b1 * (1 - ratio) + b2 * ratio)
-        draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(r_c, g_c, b_c))
-
-    overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    ov_draw = ImageDraw.Draw(overlay)
-
-    palette = [
-        (0, 235, 255, 235),   # Cyan
-        (255, 210, 0, 235),   # Jaune doré
-        (255, 75, 145, 235),  # Rose vif
-        (80, 255, 155, 235),  # Vert néon
-        (255, 130, 40, 235),  # Orange punchy
-        (180, 120, 255, 235), # Violet clair
-        (255, 255, 255, 235), # Blanc pur
+    themes = [
+        ((14, 16, 22), (255, 204, 0), (255, 59, 92)),     # Noir / Jaune Or / Rouge Corail
+        ((18, 12, 28), (0, 235, 255), (255, 190, 0)),     # Violet Nuit / Cyan / Jaune
+        ((12, 22, 20), (80, 255, 155), (255, 95, 50)),    # Vert Sombre / Menthe Néon / Orange
+        ((24, 14, 14), (255, 85, 55), (255, 225, 90)),    # Bordeaux Nuit / Orange Vif / Jaune Clair
+        ((14, 18, 28), (255, 120, 180), (0, 225, 210)),   # Bleu Nuit / Rose / Turquoise
+        ((22, 20, 14), (255, 175, 40), (120, 210, 255)),   # Brun Sépia / Ambre / Bleu Ciel
     ]
+    bg_col, primary_col, alert_col = themes[int(h[0:2], 16) % len(themes)]
 
-    idx_face = int(h[6:8], 16) % len(palette)
-    idx_acc = (idx_face + 2 + (int(h[8:10], 16) % 4)) % len(palette)
-    idx_feat = (idx_face + 4) % len(palette)
-
-    face_color = palette[idx_face]
-    acc_color = palette[idx_acc]
-    feat_color = palette[idx_feat]
-
-    lum = 0.299 * face_color[0] + 0.587 * face_color[1] + 0.114 * face_color[2]
-    detail_color = (20, 20, 25, 245) if lum > 165 else (255, 255, 255, 245)
-
-    # Mode du visage : ~50% standard, ~25% cyclope, ~25% masque
-    mode_roll = int(h[10:12], 16) % 4
-    if mode_roll == 1:
-        face_mode = "cyclops"
-    elif mode_roll == 2:
-        face_mode = "mask"
-    else:
-        face_mode = "standard"
-
-    variant_id = int(h[11:13], 16) % 4
-    acc_style = int(h[12:14], 16) % 5
-    eye_id = int(h[14:16], 16) % 4
-    nose_id = int(h[16:18], 16) % 3
-    mouth_id = int(h[18:20], 16) % 4
-
-    face_cx, face_cy = 250, 245
-    face_size = 250
-
-    # 1. Oreilles + ombre
-    _draw_shadowed(ov_draw, _draw_ears, face_cx, face_cy, face_size, media_kind, feat_color)
-    # 2. Tête-support adaptée au format dominant + ombre
-    _draw_shadowed(ov_draw, _draw_media_head, face_cx, face_cy, face_size, media_kind, variant_id, face_color, acc_color)
-    # 3. Coiffure / casque / lunettes + ombre
-    _draw_shadowed(ov_draw, _draw_hair_or_accessory, face_cx, face_cy, face_size, media_kind, acc_style, acc_color, feat_color)
-    # 4. Yeux (standard / cyclope / masque), nez, bouche
-    _draw_shadowed(ov_draw, _draw_eyes, face_cx, face_cy, face_size, face_mode, eye_id, detail_color, acc_color)
-    _draw_nose(ov_draw, face_cx, face_cy, face_size, face_mode, nose_id, detail_color)
-    _draw_mouth(ov_draw, face_cx, face_cy, face_size, mouth_id, detail_color)
-
-    # 5. Motifs latéraux autour du visage
-    side_spots = [
-        (78, 95, 36),
-        (85, 365, 34),
-        (415, 360, 36),
-    ]
-    for idx, (mx, my, msize) in enumerate(side_spots):
-        kind_id = int(h[20 + idx * 2 : 22 + idx * 2], 16) + idx
-        m_col = palette[(idx_acc + 1 + idx) % len(palette)]
-        _draw_shadowed(ov_draw, _draw_side_motif, mx, my, msize, kind_id, m_col, shadow_offset=(3, 3), shadow_alpha=140)
-
-    img = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
+    img = Image.new("RGB", (width, height), bg_col)
     draw = ImageDraw.Draw(img)
+
+    # Grille discrète (espacement variable selon le hash)
+    step = 40 if int(h[2:4], 16) % 2 == 0 else 50
+    grid_col = tuple(min(255, c + 14) for c in bg_col)
+    for x in range(0, width, step):
+        draw.line([(x, 0), (x, height)], fill=grid_col, width=1)
+    for y in range(0, height, step):
+        draw.line([(0, y), (width, y)], fill=grid_col, width=1)
+
+    # Disque en éclipse décalée en haut à droite
+    cx, cy, r = 365, 135, 95
+    draw.pieslice([cx - r - 8, cy - r - 10, cx + r - 8, cy + r - 10], start=90, end=270, fill=primary_col)
+    draw.pieslice([cx - r + 8, cy - r + 10, cx + r + 8, cy + r + 10], start=270, end=90, fill=alert_col)
+    draw.ellipse([cx - 24, cy - 24, cx + 24, cy + 24], fill=bg_col)
+    draw.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill=(255, 255, 255))
 
     try:
-        font_badge = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 11)
-        font_icon = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 10)
+        font_tag = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 14)
+        font_hook = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 30)
+        font_sub = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 16)
     except Exception:
-        font_badge = font_icon = ImageFont.load_default()
+        font_tag = font_hook = font_sub = ImageFont.load_default()
 
-    # Macaron OCCASION
-    draw.ellipse([390, 30, 470, 110], fill=(255, 204, 0))
-    draw.text((430, 70), "OCCASION", fill=(0, 0, 0), font=font_badge, anchor="mm")
+    # Badge supérieur varié (format + numéro de dossier ou tag)
+    dossier_num = (int(h[4:6], 16) % 89) + 10
+    extra_tags = [default_badge, f"DOSSIER #{dossier_num}", "À VÉRIFIER", "CÔTÉ CHINE"]
+    top_badge = extra_tags[int(h[6:8], 16) % len(extra_tags)]
+    draw.rounded_rectangle([32, 34, 225, 68], radius=4, fill=alert_col)
+    draw.text((128, 51), top_badge, fill=(10, 10, 10), font=font_tag, anchor="mm")
 
-    # Badge format dominant bas gauche
-    draw.rounded_rectangle(
-        [25, 445, 185, 475],
-        radius=6,
-        fill=(0, 0, 0),
-        outline=(255, 255, 255),
-        width=1,
-    )
+    # Sélection parmi 30 accroches open loop
+    artist_display = artist_clean.upper()
+    if len(artist_display) > 20:
+        artist_display = artist_display[:18] + "…"
 
-    if media_kind == "cd":
-        draw.ellipse([35, 454, 51, 466], outline=(255, 255, 255), width=1)
-        draw.ellipse([41, 459, 45, 461], fill=(255, 255, 255))
-    elif media_kind == "cassette":
-        draw.rectangle([35, 455, 51, 465], outline=(255, 255, 255), width=1)
-    else:
-        draw.ellipse([35, 454, 51, 466], outline=(255, 255, 255), width=1)
-        draw.ellipse([41, 458, 45, 462], outline=(255, 255, 255), width=1)
+    hooks = _build_hooks(artist_display, short_fmt)
+    hook_idx = int(h[8:12], 16) % len(hooks)
+    chosen_hook = hooks[hook_idx]
 
-    draw.text((58, 460), label_badge, fill=(255, 255, 255), font=font_icon, anchor="lm")
+    lines = []
+    for raw_line in chosen_hook.split("\n"):
+        lines.extend(textwrap.wrap(raw_line, width=21))
+    lines = lines[:4]
 
-    quality = 48
+    box_top = 185
+    box_bottom = 395
+    draw.rounded_rectangle([32, box_top, 468, box_bottom], radius=8, fill=(24, 27, 36), outline=(55, 62, 78), width=1)
+    draw.rectangle([32, box_top + 12, 40, box_bottom - 12], fill=primary_col)
+
+    y_text = box_top + 32
+    for i, line in enumerate(lines):
+        col = primary_col if i == 0 else (255, 255, 255)
+        draw.text((58, y_text), line, fill=col, font=font_hook, anchor="la")
+        y_text += 41
+
+    # Bandeau bas avec légère variation du CTA
+    ctas = [
+        "VOIR L'ANALYSE & LES ASTUCES  →",
+        "DÉCOUVRIR LES REPÈRES CLÉS  →",
+        "LIRE LE GUIDE COLLECTIONNEUR  →",
+        "CHECKER LES DÉTAILS DU DISQUE  →",
+    ]
+    cta_text = ctas[int(h[12:14], 16) % len(ctas)]
+    draw.rounded_rectangle([32, 422, 468, 466], radius=6, fill=primary_col)
+    draw.text((250, 444), cta_text, fill=(12, 14, 18), font=font_sub, anchor="mm")
+
+    quality = 45
     img.save(output_path, "WEBP", quality=quality, method=6)
-    while os.path.getsize(output_path) > 50 * 1024 and quality > 20:
-        quality -= 6
+    while os.path.getsize(output_path) > 19 * 1024 and quality > 15:
+        quality -= 5
         img.save(output_path, "WEBP", quality=quality, method=6)
+
 
 
 
