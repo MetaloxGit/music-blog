@@ -72,7 +72,7 @@ def generate_cover_image(artist, title, format_name, output_path):
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
 
     artist_clean = html.unescape(artist or "Artiste Inconnu").strip()
-        if isinstance(format_name, (list, tuple, set)):
+    if isinstance(format_name, (list, tuple, set)):
         fmt_text = " ".join(str(x) for x in format_name if x)
     else:
         fmt_text = str(format_name or "")
