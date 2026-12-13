@@ -28,107 +28,133 @@ GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")
 
 
 
-def _build_hooks(artist_display, short_fmt):
-    """Retourne une liste variée d'accroches open loop adaptées au format."""
-    return [
-        f"{artist_display} :\nLe détail caché sur ce {short_fmt}…",
-        f"Pourquoi ce {short_fmt} de {artist_display} intrigue ?",
-        f"{artist_display} :\nL'erreur à éviter en {short_fmt}",
-        f"Ce que cachent les pressages de {artist_display}…",
-        f"{artist_display} :\nComment repérer le bon {short_fmt} ?",
-        f"Faut-il vraiment acheter ce {short_fmt} de {artist_display} ?",
-        f"{artist_display} :\nLe piège classique des collectionneurs",
-        f"Pourquoi les fans s'arrachent ce {short_fmt}…",
-        f"{artist_display} :\nCe que personne ne vérifie avant l'achat",
-        f"Un {short_fmt} de {artist_display} pas comme les autres…",
-        f"{artist_display} :\nBonne affaire ou fausse piste ?",
-        f"Ce détail qui change tout sur {artist_display}…",
-        f"{artist_display} :\nLe secret d'une édition réussie",
-        f"Pourquoi ce pressage de {artist_display} fait parler",
-        f"{artist_display} :\nÀ quoi reconnaître un vrai {short_fmt} ?",
-        f"Le mystère autour de ce {short_fmt} de {artist_display}…",
-        f"{artist_display} :\nCe qu'il faut savoir sur ce tirage",
-        f"Pourquoi ce {short_fmt} divise les amateurs de {artist_display}",
-        f"{artist_display} :\nL'indice discret sur l'étiquette…",
-        f"Faux bon plan ou pépite {short_fmt} ?",
-        f"{artist_display} :\nCe que dit le son sur ce {short_fmt}",
-        f"Pourquoi certains évitent ce {short_fmt} de {artist_display}",
-        f"{artist_display} :\nLe point clé avant de miser",
-        f"Ce qui se cache derrière ce {short_fmt} de {artist_display}…",
-        f"{artist_display} :\nDeux éditions, deux histoires ?",
-        f"Pourquoi ce {short_fmt} attire l'œil des chineurs",
-        f"{artist_display} :\nLe détail qui trahit l'édition…",
-        f"Ce qu'on rate souvent sur {artist_display} en {short_fmt}",
-        f"{artist_display} :\nVaut-il le coup en occasion ?",
-        f"L'énigme de ce {short_fmt} signé {artist_display}…",
+def _load_fonts():
+    """Charge des polices lisibles avec repli automatique."""
+    candidates_bold = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+        "C:\\Windows\\Fonts\\arialbd.ttf",
     ]
+    font_path = None
+    for path in candidates_bold:
+        if os.path.exists(path):
+            font_path = path
+            break
+
+    if font_path:
+        return {
+            "badge": ImageFont.truetype(font_path, 14),
+            "artist": ImageFont.truetype(font_path, 22),
+            "hook": ImageFont.truetype(font_path, 28),
+            "cta": ImageFont.truetype(font_path, 15),
+            "vs": ImageFont.truetype(font_path, 20),
+            "tag_big": ImageFont.truetype(font_path, 24),
+        }
+
+    default_font = ImageFont.load_default()
+    return {
+        "badge": default_font,
+        "artist": default_font,
+        "hook": default_font,
+        "cta": default_font,
+        "vs": default_font,
+        "tag_big": default_font,
+    }
 
 
-def _draw_music_symbol(draw, cx, cy, r, kind, bg_col, primary_col, alert_col):
-    """Dessine l'un des 6 symboles musicaux géométriques à fort contraste."""
-    kind = kind % 6
+def _draw_eye_visual(draw, cx, cy, rx, ry, primary_col, alert_col, bg_col):
+    """Concept 1 : Grand œil stylisé avec iris, pupille, éclat et pastille loupe."""
+    # Amande externe
+    draw.polygon(
+        [
+            (cx - rx, cy),
+            (cx - rx // 2, cy - ry),
+            (cx + rx // 2, cy - ry),
+            (cx + rx, cy),
+            (cx + rx // 2, cy + ry),
+            (cx - rx // 2, cy + ry),
+        ],
+        fill=(245, 246, 250),
+    )
+    # Iris et pupille
+    iris_r = min(rx, ry) - 6
+    draw.ellipse([cx - iris_r, cy - iris_r, cx + iris_r, cy + iris_r], fill=primary_col)
+    pup_r = max(10, iris_r // 2)
+    draw.ellipse([cx - pup_r, cy - pup_r, cx + pup_r, cy + pup_r], fill=bg_col)
+    # Éclat net
+    draw.ellipse([cx - pup_r + 4, cy - pup_r + 4, cx - 2, cy - 2], fill=(255, 255, 255))
+    # Pastille d'alerte / loupe en coin haut-droit de l'œil
+    bx, by, br = cx + rx - 10, cy - ry + 6, 16
+    draw.ellipse([bx - br, by - br, bx + br, by + br], fill=alert_col, outline=bg_col, width=2)
+    draw.line([(bx - 4, by - 5), (bx - 4, by + 3)], fill=bg_col, width=3)
+    draw.ellipse([bx - 6, by + 6, bx - 2, by + 10], fill=bg_col)
 
-    if kind == 0:
-        # 1. Disque en éclipse décalée
-        draw.pieslice([cx - r - 8, cy - r - 10, cx + r - 8, cy + r - 10], start=90, end=270, fill=primary_col)
-        draw.pieslice([cx - r + 8, cy - r + 10, cx + r + 8, cy + r + 10], start=270, end=90, fill=alert_col)
-        draw.ellipse([cx - 24, cy - 24, cx + 24, cy + 24], fill=bg_col)
-        draw.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill=(255, 255, 255))
 
-    elif kind == 1:
-        # 2. Spectre audio avec pic anormal (alerte)
-        heights = [28, 52, 36, 88, 44, 66, 30]
-        bar_w = 14
-        gap = 8
-        start_x = cx - ((len(heights) * (bar_w + gap)) // 2)
-        for idx, bh in enumerate(heights):
-            col = alert_col if idx == 3 else primary_col
-            x0 = start_x + idx * (bar_w + gap)
-            draw.rounded_rectangle([x0, cy - bh, x0 + bar_w, cy + bh], radius=4, fill=col)
+def _draw_label_card(draw, x0, y0, x1, y1, short_fmt, seed_byte, primary_col, alert_col, bg_col, fonts):
+    """Concept 2 : Cartouche façon étiquette de bac / fiche catalogue avec code court."""
+    codes = [f"RÉF. {short_fmt}", "ÉDITION 70S", "TEST ?", "MATRICE A", "PRESSAGE"]
+    code_txt = codes[seed_byte % len(codes)]
 
-    elif kind == 2:
-        # 3. Vinyle + bras de lecture géométrique
-        draw.ellipse([cx - r, cy - r, cx + r, cy + r], outline=primary_col, width=8)
-        draw.ellipse([cx - r + 22, cy - r + 22, cx + r - 22, cy + r - 22], outline=primary_col, width=2)
-        draw.ellipse([cx - 22, cy - 22, cx + 22, cy + 22], fill=alert_col)
-        draw.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill=bg_col)
-        # Bras de platine
-        draw.line([(cx + r - 6, cy - r + 10), (cx + 26, cy + 24)], fill=(255, 255, 255), width=6)
-        draw.rectangle([cx + 16, cy + 16, cx + 34, cy + 32], fill=alert_col)
+    draw.rounded_rectangle([x0, y0, x1, y1], radius=8, fill=(242, 240, 232), outline=primary_col, width=3)
+    draw.rectangle([x0 + 10, y0 + 10, x1 - 10, y0 + 36], fill=bg_col)
+    draw.text(((x0 + x1) // 2, y0 + 23), code_txt, fill=primary_col, font=fonts["badge"], anchor="mm")
 
-    elif kind == 3:
-        # 4. Viseur / Loupe de collectionneur sur sillon
-        draw.ellipse([cx - r + 8, cy - r + 8, cx + r - 8, cy + r - 8], outline=primary_col, width=5)
-        draw.ellipse([cx - 46, cy - 46, cx + 46, cy + 46], outline=alert_col, width=3)
-        draw.line([(cx - r, cy), (cx - 20, cy)], fill=(255, 255, 255), width=3)
-        draw.line([(cx + 20, cy), (cx + r, cy)], fill=(255, 255, 255), width=3)
-        draw.line([(cx, cy - r), (cx, cy - 20)], fill=(255, 255, 255), width=3)
-        draw.line([(cx, cy + 20), (cx, cy + r)], fill=(255, 255, 255), width=3)
-        draw.ellipse([cx - 8, cy - 8, cx + 8, cy + 8], fill=alert_col)
+    # Pastille d'alerte circulaire
+    px, py, pr = x1 - 16, y0 + 10, 14
+    draw.ellipse([px - pr, py - pr, px + pr, py + pr], fill=alert_col, outline=bg_col, width=2)
+    draw.text((px, py), "!", fill=bg_col, font=fonts["badge"], anchor="mm")
 
-    elif kind == 4:
-        # 5. Double croche dédoublée (effet glitch)
-        for dx, dy, col in [(-7, -6, alert_col), (7, 6, primary_col)]:
-            x0, y0 = cx + dx, cy + dy
-            draw.ellipse([x0 - 44, y0 + 20, x0 - 6, y0 + 52], fill=col)
-            draw.ellipse([x0 + 10, y0 + 10, x0 + 48, y0 + 42], fill=col)
-            draw.rectangle([x0 - 14, y0 - 46, x0 - 6, y0 + 36], fill=col)
-            draw.rectangle([x0 + 40, y0 - 56, x0 + 48, y0 + 26], fill=col)
-            draw.polygon([(x0 - 14, y0 - 46), (x0 + 48, y0 - 56), (x0 + 48, y0 - 40), (x0 - 14, y0 - 30)], fill=col)
 
-    else:
-        # 6. Macaron "Pressage Studio" incliné / découpé
-        draw.ellipse([cx - r + 6, cy - r + 6, cx + r - 6, cy + r - 6], fill=primary_col)
-        draw.pieslice([cx - r + 6, cy - r + 6, cx + r - 6, cy + r - 6], start=315, end=45, fill=alert_col)
-        draw.ellipse([cx - 34, cy - 34, cx + 34, cy + 34], fill=bg_col)
-        draw.ellipse([cx - 10, cy - 10, cx + 10, cy + 10], fill=(255, 255, 255))
+def _draw_split_diagonal(draw, width, height, primary_col, alert_col, bg_col):
+    """Concept 3 : Séparation diagonale franche avec accent d'alerte."""
+    # Zone supérieure droite légèrement teintée via bande oblique
+    draw.polygon(
+        [(180, 0), (width, 0), (width, 220), (90, 220)],
+        fill=tuple(min(255, c + 12) for c in bg_col),
+    )
+    draw.line([(85, 225), (width - 20, 125)], fill=alert_col, width=5)
+    draw.line([(85, 232), (width - 20, 132)], fill=primary_col, width=2)
 
+
+def _draw_vs_visual(draw, cx, cy, primary_col, alert_col, bg_col, fonts):
+    """Concept 4 : Deux disques géométriques côte à côte séparés par VS."""
+    r = 42
+    lx, rx = cx - 64, cx + 64
+    # Disque gauche
+    draw.ellipse([lx - r, cy - r, lx + r, cy + r], fill=primary_col)
+    draw.ellipse([lx - 12, cy - 12, lx + 12, cy + 12], fill=bg_col)
+    # Disque droit
+    draw.ellipse([rx - r, cy - r, rx + r, cy + r], fill=alert_col)
+    draw.ellipse([rx - 12, cy - 12, rx + 12, cy + 12], fill=bg_col)
+    # Badge VS central
+    draw.rounded_rectangle([cx - 24, cy - 18, cx + 24, cy + 18], radius=6, fill=bg_col, outline=(255, 255, 255), width=2)
+    draw.text((cx, cy), "VS", fill=(255, 255, 255), font=fonts["vs"], anchor="mm")
+
+
+def _draw_crossed_claim(draw, x0, y0, x1, y1, word, primary_col, alert_col, fonts):
+    """Concept 5 : Mot/mention en gros barré nettement par un trait oblique."""
+    draw.text(((x0 + x1) // 2, (y0 + y1) // 2), word, fill=(255, 255, 255), font=fonts["tag_big"], anchor="mm")
+    draw.line([(x0 + 12, y1 - 4), (x1 - 12, y0 + 4)], fill=alert_col, width=6)
+    draw.line([(x0 + 12, y1 - 9), (x1 - 12, y0 - 1)], fill=primary_col, width=2)
+
+
+def _draw_target_callout(draw, cx, cy, r, primary_col, alert_col, bg_col):
+    """Concept 6 : Cadre/cercle d'indice avec flèche géométrique simple."""
+    draw.ellipse([cx - r, cy - r, cx + r, cy + r], outline=alert_col, width=5)
+    draw.ellipse([cx - r + 12, cy - r + 12, cx + r - 12, cy + r - 12], outline=primary_col, width=2)
+    # Flèche pointant vers le centre depuis la gauche
+    draw.line([(cx - r - 52, cy), (cx - 12, cy)], fill=primary_col, width=5)
+    draw.polygon(
+        [(cx - 10, cy), (cx - 26, cy - 11), (cx - 26, cy + 11)],
+        fill=alert_col,
+    )
+    draw.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill=bg_col)
 
 
 def generate_cover_image(artist, title, format_name, output_path):
     """
-    Génère une pochette 500x500 WebP légère (< 20 Ko) avec un grand choix
-    d'accroches open loop et de variations visuelles déterministes.
+    Génère une pochette 500x500 WebP (< 20 Ko) avec 6 concepts visuels à fort impact,
+    3 couleurs max par image, accroches courtes (3 à 6 mots) et coin bas gauche libre.
     """
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
 
@@ -139,101 +165,120 @@ def generate_cover_image(artist, title, format_name, output_path):
         fmt_text = str(format_name or "")
     raw_fmt = html.unescape(fmt_text).lower()
 
-
     if "cd" in raw_fmt:
         short_fmt = "CD"
-        default_badge = "ALERTE CD"
     elif "cassette" in raw_fmt or "k7" in raw_fmt:
         short_fmt = "K7"
-        default_badge = "RARE K7"
     else:
         short_fmt = "VINYLE"
-        default_badge = "GUIDE VINYLE"
 
     width, height = 500, 500
     h = hashlib.md5(f"{artist_clean}|{title}".encode("utf-8")).hexdigest()
 
-    themes = [
-        ((14, 16, 22), (255, 204, 0), (255, 59, 92)),     # Noir / Jaune Or / Rouge Corail
-        ((18, 12, 28), (0, 235, 255), (255, 190, 0)),     # Violet Nuit / Cyan / Jaune
-        ((12, 22, 20), (80, 255, 155), (255, 95, 50)),    # Vert Sombre / Menthe Néon / Orange
-        ((24, 14, 14), (255, 85, 55), (255, 225, 90)),    # Bordeaux Nuit / Orange Vif / Jaune Clair
-        ((14, 18, 28), (255, 120, 180), (0, 225, 210)),   # Bleu Nuit / Rose / Turquoise
-        ((22, 20, 14), (255, 175, 40), (120, 210, 255)),   # Brun Sépia / Ambre / Bleu Ciel
+    # 3 couleurs max par image : fond sombre + couleur principale + couleur d'accent
+    palettes = [
+        ((14, 16, 22), (255, 204, 0), (255, 59, 92)),    # Sombre / Jaune / Rouge corail
+        ((16, 14, 26), (0, 229, 255), (255, 185, 0)),   # Sombre / Cyan / Jaune
+        ((14, 22, 19), (72, 245, 150), (255, 92, 53)),  # Sombre / Vert / Orange
+        ((24, 14, 16), (255, 92, 64), (255, 220, 80)),  # Sombre / Orange vif / Jaune clair
     ]
-    bg_col, primary_col, alert_col = themes[int(h[0:2], 16) % len(themes)]
+    bg_col, primary_col, alert_col = palettes[int(h[0:2], 16) % len(palettes)]
 
     img = Image.new("RGB", (width, height), bg_col)
     draw = ImageDraw.Draw(img)
+    fonts = _load_fonts()
 
-    # Grille discrète (espacement variable selon le hash)
-    step = 40 if int(h[2:4], 16) % 2 == 0 else 50
-    grid_col = tuple(min(255, c + 14) for c in bg_col)
-    for x in range(0, width, step):
-        draw.line([(x, 0), (x, height)], fill=grid_col, width=1)
-    for y in range(0, height, step):
-        draw.line([(0, y), (width, y)], fill=grid_col, width=1)
+    concept = int(h[2:4], 16) % 6
+    b2 = int(h[4:6], 16)
+    b3 = int(h[6:8], 16)
 
-    # Symbole musical varié (6 variantes géométriques)
-    symbol_kind = int(h[14:16], 16) % 6
-    _draw_music_symbol(draw, 365, 125, 82, symbol_kind, bg_col, primary_col, alert_col)
+    # Concept-specific hooks (short, punchy, 3-6 words) + top badge
+    concept_hooks = {
+        0: (
+            "L'ŒIL DU CHINEUR",
+            ["À VÉRIFIER", "LE DÉTAIL CLÉ", "CE QU'ON RATE"],
+        ),
+        1: (
+            f"PRESSAGE {short_fmt}",
+            ["BONNE PIOCHE ?", "PIÈGE CLASSIQUE", "VRAI OU DOUTE ?"],
+        ),
+        2: (
+            "AVANT / APRÈS",
+            ["2 ÉDITIONS", "AVANT / APRÈS", "LE GRAND ÉCART"],
+        ),
+        3: (
+            f"DUEL {short_fmt}",
+            ["LEQUEL CHOISIR ?", "MATCH SERRÉ", "QUI GAGNE ?"],
+        ),
+        4: (
+            "IDÉE REÇUE",
+            ["PAS SI SIMPLE", "FAUX RÉFLEXE", "À NUANCER"],
+        ),
+        5: (
+            "ZONE CIBLÉE",
+            ["REGARDE ICI", "INDICE CLÉ", "À NE PAS MANQUER"],
+        ),
+    }
 
+    top_label, hooks_list = concept_hooks[concept]
+    hook_text = hooks_list[b2 % len(hooks_list)]
 
-    try:
-        font_tag = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 14)
-        font_hook = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 30)
-        font_sub = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 16)
-    except Exception:
-        font_tag = font_hook = font_sub = ImageFont.load_default()
+    # Bandeau supérieur compact (laisse tout le bas-gauche libre)
+    draw.rounded_rectangle([24, 22, 235, 56], radius=5, fill=alert_col)
+    draw.text((129, 39), top_label, fill=bg_col, font=fonts["badge"], anchor="mm")
 
-    # Badge supérieur varié (format + numéro de dossier ou tag)
-    dossier_num = (int(h[4:6], 16) % 89) + 10
-    extra_tags = [default_badge, f"DOSSIER #{dossier_num}", "À VÉRIFIER", "CÔTÉ CHINE"]
-    top_badge = extra_tags[int(h[6:8], 16) % len(extra_tags)]
-    draw.rounded_rectangle([32, 34, 225, 68], radius=4, fill=alert_col)
-    draw.text((128, 51), top_badge, fill=(10, 10, 10), font=font_tag, anchor="mm")
+    # Nom de l'artiste en haut à droite / sous le badge
+    artist_upper = artist_clean.upper()
+    if len(artist_upper) > 20:
+        artist_upper = artist_upper[:18] + "…"
+    draw.text((24, 74), artist_upper, fill=primary_col, font=fonts["artist"], anchor="la")
 
-    # Sélection parmi 30 accroches open loop
-    artist_display = artist_clean.upper()
-    if len(artist_display) > 20:
-        artist_display = artist_display[:18] + "…"
+    # Zone visuelle centrale-haute selon le concept choisi
+    if concept == 0:
+        _draw_eye_visual(draw, 375, 118, 72, 42, primary_col, alert_col, bg_col)
+    elif concept == 1:
+        _draw_label_card(draw, 285, 70, 476, 155, short_fmt, b3, primary_col, alert_col, bg_col, fonts)
+    elif concept == 2:
+        _draw_split_diagonal(draw, width, height, primary_col, alert_col, bg_col)
+    elif concept == 3:
+        _draw_vs_visual(draw, 355, 125, primary_col, alert_col, bg_col, fonts)
+    elif concept == 4:
+        crossed_words = ["100% RARE", "SANS RISQUE", "TOUT PAREIL", "ÉVIDENT"]
+        _draw_crossed_claim(
+            draw, 255, 84, 476, 152, crossed_words[b3 % len(crossed_words)], primary_col, alert_col, fonts
+        )
+    else:
+        _draw_target_callout(draw, 385, 125, 48, primary_col, alert_col, bg_col)
 
-    hooks = _build_hooks(artist_display, short_fmt)
-    hook_idx = int(h[8:12], 16) % len(hooks)
-    chosen_hook = hooks[hook_idx]
+    # Encadré principal d'accroche courte (calé à droite/centre pour garder x < 155, y > 350 vierge)
+    box_x0, box_y0, box_x1, box_y1 = 155, 185, 476, 338
+    panel_col = tuple(min(255, c + 14) for c in bg_col)
+    draw.rounded_rectangle([box_x0, box_y0, box_x1, box_y1], radius=8, fill=panel_col, outline=primary_col, width=2)
+    draw.rectangle([box_x0, box_y0 + 10, box_x0 + 8, box_y1 - 10], fill=alert_col)
 
-    lines = []
-    for raw_line in chosen_hook.split("\n"):
-        lines.extend(textwrap.wrap(raw_line, width=21))
-    lines = lines[:4]
+    wrapped_hook = textwrap.wrap(hook_text, width=16)[:3]
+    line_y = box_y0 + 26
+    for line in wrapped_hook:
+        draw.text(((box_x0 + box_x1) // 2 + 4, line_y), line, fill=(255, 255, 255), font=fonts["hook"], anchor="mt")
+        line_y += 42
 
-    box_top = 185
-    box_bottom = 395
-    draw.rounded_rectangle([32, box_top, 468, box_bottom], radius=8, fill=(24, 27, 36), outline=(55, 62, 78), width=1)
-    draw.rectangle([32, box_top + 12, 40, box_bottom - 12], fill=primary_col)
-
-    y_text = box_top + 32
-    for i, line in enumerate(lines):
-        col = primary_col if i == 0 else (255, 255, 255)
-        draw.text((58, y_text), line, fill=col, font=font_hook, anchor="la")
-        y_text += 41
-
-    # Bandeau bas avec légère variation du CTA
+    # Bandeau bas incitatif décalé à droite (coin bas gauche x: 0..152, y: 350..500 reste libre)
     ctas = [
-        "VOIR L'ANALYSE & LES ASTUCES  →",
-        "DÉCOUVRIR LES REPÈRES CLÉS  →",
-        "LIRE LE GUIDE COLLECTIONNEUR  →",
-        "CHECKER LES DÉTAILS DU DISQUE  →",
+        "VOIR L'ANALYSE  →",
+        "LIRE LE GUIDE  →",
+        "TOUS LES REPÈRES  →",
     ]
-    cta_text = ctas[int(h[12:14], 16) % len(ctas)]
-    draw.rounded_rectangle([32, 422, 468, 466], radius=6, fill=primary_col)
-    draw.text((250, 444), cta_text, fill=(12, 14, 18), font=font_sub, anchor="mm")
+    cta_label = ctas[b3 % len(ctas)]
+    draw.rounded_rectangle([165, 424, 476, 468], radius=6, fill=primary_col)
+    draw.text((320, 446), cta_label, fill=bg_col, font=fonts["cta"], anchor="mm")
 
+    # Sauvegarde WebP sous 20 Ko
     quality = 45
     img.save(output_path, "WEBP", quality=quality, method=6)
     while os.path.getsize(output_path) > 19 * 1024 and quality > 15:
         quality -= 5
         img.save(output_path, "WEBP", quality=quality, method=6)
+
 
 
 
