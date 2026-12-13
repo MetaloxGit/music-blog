@@ -64,6 +64,67 @@ def _build_hooks(artist_display, short_fmt):
     ]
 
 
+def _draw_music_symbol(draw, cx, cy, r, kind, bg_col, primary_col, alert_col):
+    """Dessine l'un des 6 symboles musicaux géométriques à fort contraste."""
+    kind = kind % 6
+
+    if kind == 0:
+        # 1. Disque en éclipse décalée
+        draw.pieslice([cx - r - 8, cy - r - 10, cx + r - 8, cy + r - 10], start=90, end=270, fill=primary_col)
+        draw.pieslice([cx - r + 8, cy - r + 10, cx + r + 8, cy + r + 10], start=270, end=90, fill=alert_col)
+        draw.ellipse([cx - 24, cy - 24, cx + 24, cy + 24], fill=bg_col)
+        draw.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill=(255, 255, 255))
+
+    elif kind == 1:
+        # 2. Spectre audio avec pic anormal (alerte)
+        heights = [28, 52, 36, 88, 44, 66, 30]
+        bar_w = 14
+        gap = 8
+        start_x = cx - ((len(heights) * (bar_w + gap)) // 2)
+        for idx, bh in enumerate(heights):
+            col = alert_col if idx == 3 else primary_col
+            x0 = start_x + idx * (bar_w + gap)
+            draw.rounded_rectangle([x0, cy - bh, x0 + bar_w, cy + bh], radius=4, fill=col)
+
+    elif kind == 2:
+        # 3. Vinyle + bras de lecture géométrique
+        draw.ellipse([cx - r, cy - r, cx + r, cy + r], outline=primary_col, width=8)
+        draw.ellipse([cx - r + 22, cy - r + 22, cx + r - 22, cy + r - 22], outline=primary_col, width=2)
+        draw.ellipse([cx - 22, cy - 22, cx + 22, cy + 22], fill=alert_col)
+        draw.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill=bg_col)
+        # Bras de platine
+        draw.line([(cx + r - 6, cy - r + 10), (cx + 26, cy + 24)], fill=(255, 255, 255), width=6)
+        draw.rectangle([cx + 16, cy + 16, cx + 34, cy + 32], fill=alert_col)
+
+    elif kind == 3:
+        # 4. Viseur / Loupe de collectionneur sur sillon
+        draw.ellipse([cx - r + 8, cy - r + 8, cx + r - 8, cy + r - 8], outline=primary_col, width=5)
+        draw.ellipse([cx - 46, cy - 46, cx + 46, cy + 46], outline=alert_col, width=3)
+        draw.line([(cx - r, cy), (cx - 20, cy)], fill=(255, 255, 255), width=3)
+        draw.line([(cx + 20, cy), (cx + r, cy)], fill=(255, 255, 255), width=3)
+        draw.line([(cx, cy - r), (cx, cy - 20)], fill=(255, 255, 255), width=3)
+        draw.line([(cx, cy + 20), (cx, cy + r)], fill=(255, 255, 255), width=3)
+        draw.ellipse([cx - 8, cy - 8, cx + 8, cy + 8], fill=alert_col)
+
+    elif kind == 4:
+        # 5. Double croche dédoublée (effet glitch)
+        for dx, dy, col in [(-7, -6, alert_col), (7, 6, primary_col)]:
+            x0, y0 = cx + dx, cy + dy
+            draw.ellipse([x0 - 44, y0 + 20, x0 - 6, y0 + 52], fill=col)
+            draw.ellipse([x0 + 10, y0 + 10, x0 + 48, y0 + 42], fill=col)
+            draw.rectangle([x0 - 14, y0 - 46, x0 - 6, y0 + 36], fill=col)
+            draw.rectangle([x0 + 40, y0 - 56, x0 + 48, y0 + 26], fill=col)
+            draw.polygon([(x0 - 14, y0 - 46), (x0 + 48, y0 - 56), (x0 + 48, y0 - 40), (x0 - 14, y0 - 30)], fill=col)
+
+    else:
+        # 6. Macaron "Pressage Studio" incliné / découpé
+        draw.ellipse([cx - r + 6, cy - r + 6, cx + r - 6, cy + r - 6], fill=primary_col)
+        draw.pieslice([cx - r + 6, cy - r + 6, cx + r - 6, cy + r - 6], start=315, end=45, fill=alert_col)
+        draw.ellipse([cx - 34, cy - 34, cx + 34, cy + 34], fill=bg_col)
+        draw.ellipse([cx - 10, cy - 10, cx + 10, cy + 10], fill=(255, 255, 255))
+
+
+
 def generate_cover_image(artist, title, format_name, output_path):
     """
     Génère une pochette 500x500 WebP légère (< 20 Ko) avec un grand choix
@@ -113,12 +174,10 @@ def generate_cover_image(artist, title, format_name, output_path):
     for y in range(0, height, step):
         draw.line([(0, y), (width, y)], fill=grid_col, width=1)
 
-    # Disque en éclipse décalée en haut à droite
-    cx, cy, r = 365, 135, 95
-    draw.pieslice([cx - r - 8, cy - r - 10, cx + r - 8, cy + r - 10], start=90, end=270, fill=primary_col)
-    draw.pieslice([cx - r + 8, cy - r + 10, cx + r + 8, cy + r + 10], start=270, end=90, fill=alert_col)
-    draw.ellipse([cx - 24, cy - 24, cx + 24, cy + 24], fill=bg_col)
-    draw.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill=(255, 255, 255))
+    # Symbole musical varié (6 variantes géométriques)
+    symbol_kind = int(h[14:16], 16) % 6
+    _draw_music_symbol(draw, 365, 125, 82, symbol_kind, bg_col, primary_col, alert_col)
+
 
     try:
         font_tag = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 14)
