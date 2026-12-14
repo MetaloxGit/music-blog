@@ -1,0 +1,20 @@
+---
+layout: post
+title: "Dietrich Fischer-Dieskau Gerald Moore Herta Klust en vinyle ou CD collector - Astuce/Conseil de collectionneur"
+artist: "Dietrich Fischer-Dieskau Gerald Moore Herta Klust"
+---
+
+<img src="{{ site.baseurl }}/assets/images/posts/dietrich-fischer-dieskau-gerald-moore-herta-klust.webp" alt="Dietrich Fischer-Dieskau Gerald Moore Herta Klust - Ludwig Van Beethoven : Lieder Volume 1 (An Die Ferne Geliebte Et Divers Lieder) FALP 447 (33T) (Support d'occasion)" style="width: 60%; min-width: 280px; max-width: 500px; height: auto; display: block; margin: 0 auto 1.5rem auto;" />
+## Un pilier du lied : Fischer-Dieskau, Moore et Klust chez La Voix de son Maître
+
+Ce pressage français **FALP 447** capture l'essence même de l'interprétation schubertienne et beethovénienne au sommet de l'art du récital. On y retrouve le baryton Dietrich Fischer-Dieskau, architecte moderne du lied, accompagné au piano par Gerald Moore, l'accompagnateur de référence dont le toucher et la respiration collent à la voix comme une seconde peau. La soprano Herta Klust intervient pour les duos, apportant une clarté lumineuse qui dialogue avec la densité du baryton. L'œuvre centrale, *An die ferne Geliebte* Op. 98, premier cycle de l'histoire sur des poèmes de Jeitteles, y déploie sa narration circulaire avec une intelligence du texte rare. Les lieder épars qui complètent la face B (*Adelaide*, *An die Hoffnung*, *Seufzer eines Ungeliebten*) témoignent de l'évolution du style beethovénien, du classicisme viennois aux prémices du romantisme. Ce disque n'est pas une simple anthologie : c'est une leçon de diction allemande, de phrasé et d'équilibre chambriste, gravée à une époque où le studio EMI Abbey Road ou ses équivalents européens soignaient la prise de son naturelle, sans réverbération artificielle.
+
+## État de conservation : un exemplaire EX/EX à la française
+
+L'exemplaire présenté affiche une double notation **EX (Excellent)** selon la grille Goldmine, tant pour la pochette que pour le vinyle. Concrètement, cela signifie une conservation muséale pour un pressage des années 60. La pochette à dos carré (*dowel spine*), caractéristique des productions « La Voix de son Maître » de cette époque, ne présente ni fente, ni usure des coins, ni ringwear (trace d'anneau) visible. Le carton garde sa rigidité d'origine et ses couleurs vives, sans jaunissement notable. Le vinyle lui-même, inspecté sous lumière rasante, ne révèle aucune rayure profonde (paper scuffs exclus) ni marque de manchette (scuff de pochette intérieure). La lecture s'annonce silencieuse, avec un fond de sillon noir d'encre, gage d'un pressage de qualité sur vinyle vierge (*virgin vinyl* probable pour l'époque). La présence du **booklet** original (livret de textes/traductions souvent égaré) parachève cet ensemble : c'est la configuration complète, telle qu'elle sortait du magasin de disques il y a soixante ans. Un candidat idéal pour une écoute de référence sans compromis.
+
+**[-> Découvrir : Ludwig Van Beethoven : Lieder Volume 1 (An Die Ferne Geliebte Et Divers Lieder) FALP 447 (33T)](https://metaloxgit.github.io/music-records/item_3051853125.html){:target="_blank" rel="noopener"}**
+
+## Protéger la tranche « dowel spine » : le point faible structurel
+
+Les pochettes françaises à dos carré (*dowel spine*) de la série FALP sont esthétiques mais fragiles : le carton plié sur lui-même au niveau de la tranche crée une zone de tension permanente. Avec le temps, cette charnière sèche, se fend ou s'effiloche, surtout si le disque est stocké trop serré entre ses voisins. **Astuce d'expert :** rangez ce 33 tours **à la verticale, sans compression latérale**, en intercalant une fine cale en carton neutre (type dos de bloc-notes) tous les 15-20 cm pour absorber la pression. Surtout, ne tirez jamais le disque par le haut de la pochette : soutenez le corps du vinyle par le bord inférieur en faisant glisser l'inner sleeve. Cela évite le cisaillement de la tranche et préserve l'intégrité structurelle de cette édition originale pour les décennies à venir.
