@@ -45,10 +45,8 @@ def _load_fonts():
         return {
             "badge": ImageFont.truetype(font_path, 14),
             "artist": ImageFont.truetype(font_path, 22),
-            "hook": ImageFont.truetype(font_path, 28),
+            "hook": ImageFont.truetype(font_path, 23),
             "cta": ImageFont.truetype(font_path, 15),
-            "vs": ImageFont.truetype(font_path, 22),
-            "tag_big": ImageFont.truetype(font_path, 28),
         }
 
     default_font = ImageFont.load_default()
@@ -57,176 +55,220 @@ def _load_fonts():
         "artist": default_font,
         "hook": default_font,
         "cta": default_font,
-        "vs": default_font,
-        "tag_big": default_font,
     }
 
 
-def _draw_bold_symbol(draw, cx, cy, r, kind, bg_col, primary_col, alert_col):
-    """Dessine un grand symbole musical géométrique percutant avec ombre nette."""
-    kind = kind % 6
-    shadow_col = tuple(max(0, c - 28) for c in bg_col)
+def _draw_contrasted_bg(draw, width, height, kind, bg_col, primary_col, alert_col):
+    """Dessine un fond contrasté varié (rayures, zébrures, points, pluie/neige, ondes) en 3 couleurs max."""
+    kind = kind % 5
+    stripe_dark = tuple(max(0, c - 8) for c in bg_col)
+    stripe_light = tuple(min(255, c + 12) for c in bg_col)
 
     if kind == 0:
-        # 1. Vinyle grand format + centre coloré + ombre décalée
-        draw.ellipse([cx - r + 6, cy - r + 6, cx + r + 6, cy + r + 6], fill=shadow_col)
-        draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(22, 24, 30), outline=primary_col, width=4)
-        for ring in range(16, r - 14, 14):
-            draw.ellipse([cx - ring, cy - ring, cx + ring, cy + ring], outline=(55, 60, 72), width=2)
-        draw.ellipse([cx - 20, cy - 20, cx + 20, cy + 20], fill=alert_col)
+        # Rayures diagonales subtiles et contrastées
+        for offset in range(-height, width + height, 28):
+            draw.line(
+                [(offset, 0), (offset + height, height)],
+                fill=stripe_light if (offset // 28) % 2 == 0 else stripe_dark,
+                width=6,
+            )
+    elif kind == 1:
+        # Zébrures / bandes horizontales rythmées
+        for y in range(0, height, 24):
+            col = stripe_light if (y // 24) % 2 == 0 else bg_col
+            draw.rectangle([0, y, width, y + 10], fill=col)
+    elif kind == 2:
+        # Grille de points graphiques
+        for y in range(18, height - 10, 26):
+            for x in range(18, width - 10, 26):
+                # Laisse le coin bas gauche encore plus sobre
+                if x < 155 and y > 350:
+                    continue
+                dot_col = primary_col if ((x + y) // 26) % 9 == 0 else stripe_light
+                r = 3 if dot_col == primary_col else 2
+                draw.ellipse([x - r, y - r, x + r, y + r], fill=dot_col)
+    elif kind == 3:
+        # Pluie / traits obliques rapides
+        for i in range(42):
+            px = (i * 47 + 19) % (width - 20) + 10
+            py = (i * 73 + 13) % (height - 20) + 10
+            if px < 155 and py > 350:
+                continue
+            col = alert_col if i % 7 == 0 else stripe_light
+            draw.line([(px, py), (px - 8, py + 18)], fill=col, width=2)
+    else:
+        # Ondes concentriques amples centrées en haut à droite
+        ox, oy = 385, 118
+        for rad in range(95, 360, 34):
+            col = alert_col if (rad // 34) % 4 == 0 else stripe_light
+            draw.ellipse([ox - rad, oy - rad, ox + rad, oy + rad], outline=col, width=2)
+
+
+def _draw_bold_symbol(draw, cx, cy, r, kind, bg_col, primary_col, alert_col):
+    """Grand symbole musical (r ~ 70) avec ombre décalée franche, sillons/arcs et effet de mouvement."""
+    kind = kind % 6
+    shadow_col = tuple(max(0, c - 26) for c in bg_col)
+    groove_col = tuple(min(255, c + 26) for c in bg_col)
+
+    if kind == 0:
+        # Vinyle grand format + sillons + arcs de mouvement + ombre franche
+        draw.ellipse([cx - r + 9, cy - r + 9, cx + r + 9, cy + r + 9], fill=shadow_col)
+        for arc_r in (r + 10, r + 19):
+            draw.arc([cx - arc_r, cy - arc_r, cx + arc_r, cy + arc_r], 205, 265, fill=primary_col, width=3)
+            draw.arc([cx - arc_r, cy - arc_r, cx + arc_r, cy + arc_r], 25, 85, fill=alert_col, width=3)
+        draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=bg_col, outline=primary_col, width=4)
+        for ring in range(24, r - 12, 12):
+            draw.ellipse([cx - ring, cy - ring, cx + ring, cy + ring], outline=groove_col, width=2)
+        draw.ellipse([cx - 22, cy - 22, cx + 22, cy + 22], fill=alert_col)
         draw.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill=bg_col)
 
     elif kind == 1:
-        # 2. Éclair / Impact musical oblique
+        # Éclair musical tranchant + sillage de vitesse + ombre franche
         pts = [
-            (cx + 10, cy - r),
-            (cx - 22, cy - 3),
-            (cx + 3, cy - 3),
-            (cx - 14, cy + r),
-            (cx + 24, cy - 8),
-            (cx - 2, cy - 8),
+            (cx + 18, cy - r),
+            (cx - 34, cy - 4),
+            (cx + 4, cy - 4),
+            (cx - 22, cy + r),
+            (cx + 36, cy - 10),
+            (cx - 2, cy - 10),
         ]
-        draw.polygon([(x + 6, y + 6) for (x, y) in pts], fill=shadow_col)
+        draw.polygon([(x + 9, y + 9) for (x, y) in pts], fill=shadow_col)
+        for shift in (-14, -7):
+            draw.polygon([(x + shift, y) for (x, y) in pts], outline=primary_col)
         draw.polygon(pts, fill=alert_col, outline=primary_col)
 
     elif kind == 2:
-        # 3. Onde / Pulsation concentrique
-        for idx, rad in enumerate([r, int(r * 0.72), int(r * 0.44)]):
+        # Ondes / pulsations concentriques dynamiques + cœur vif
+        draw.ellipse([cx - r + 8, cy - r + 8, cx + r + 8, cy + r + 8], fill=shadow_col)
+        for idx, rad in enumerate([r, int(r * 0.74), int(r * 0.48), int(r * 0.24)]):
             col = primary_col if idx % 2 == 0 else alert_col
-            draw.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], outline=col, width=4)
-        draw.ellipse([cx - 12, cy - 12, cx + 12, cy + 12], fill=(255, 255, 255))
+            draw.arc([cx - rad, cy - rad, cx + rad, cy + rad], 0, 360, fill=col, width=5)
+        draw.ellipse([cx - 10, cy - 10, cx + 10, cy + 10], fill=primary_col)
 
     elif kind == 3:
-        # 4. Cible / Loupe de collectionneur
-        draw.ellipse([cx - r + 6, cy - r + 6, cx + r + 6, cy + r + 6], fill=shadow_col)
+        # Loupe / cible vinyle avec arcs de scan et ombre franche
+        draw.ellipse([cx - r + 9, cy - r + 9, cx + r + 9, cy + r + 9], fill=shadow_col)
         draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=primary_col)
-        draw.ellipse([cx - r + 12, cy - r + 12, cx + r - 12, cy + r - 12], fill=bg_col)
-        draw.line([(cx - r - 6, cy), (cx + r + 6, cy)], fill=alert_col, width=4)
-        draw.line([(cx, cy - r - 6), (cx, cy + r + 6)], fill=alert_col, width=4)
-        draw.ellipse([cx - 10, cy - 10, cx + 10, cy + 10], fill=alert_col)
+        draw.ellipse([cx - r + 15, cy - r + 15, cx + r - 15, cy + r - 15], fill=bg_col)
+        draw.ellipse([cx - 34, cy - 34, cx + 34, cy + 34], outline=groove_col, width=2)
+        draw.line([(cx - r - 10, cy), (cx + r + 10, cy)], fill=alert_col, width=4)
+        draw.line([(cx, cy - r - 10), (cx, cy + r + 10)], fill=alert_col, width=4)
+        draw.ellipse([cx - 12, cy - 12, cx + 12, cy + 12], fill=alert_col)
 
     elif kind == 4:
-        # 5. Double croche audacieuse
-        x0, y0 = cx - 16, cy + 14
-        draw.ellipse([x0 - 24 + 6, y0 - 6 + 6, x0 + 6 + 6, y0 + 18 + 6], fill=shadow_col)
-        draw.ellipse([x0 - 24, y0 - 6, x0 + 6, y0 + 18], fill=primary_col)
-        draw.ellipse([x0 + 14, y0 - 14, x0 + 44, y0 + 10], fill=alert_col)
-        draw.rectangle([x0 + 1, y0 - 44, x0 + 8, y0 + 6], fill=primary_col)
-        draw.rectangle([x0 + 39, y0 - 52, x0 + 46, y0 - 2], fill=alert_col)
+        # Double croche graphique grand format + traînée de mouvement + ombre franche
+        x0, y0 = cx - 22, cy + 20
+        s_off = 9
+        draw.ellipse([x0 - 34 + s_off, y0 - 10 + s_off, x0 + 8 + s_off, y0 + 26 + s_off], fill=shadow_col)
+        draw.ellipse([x0 + 18 + s_off, y0 - 22 + s_off, x0 + 60 + s_off, y0 + 14 + s_off], fill=shadow_col)
+        draw.rectangle([x0 + 2 + s_off, y0 - 62 + s_off, x0 + 12 + s_off, y0 + 8 + s_off], fill=shadow_col)
+        draw.rectangle([x0 + 54 + s_off, y0 - 74 + s_off, x0 + 64 + s_off, y0 - 4 + s_off], fill=shadow_col)
         draw.polygon(
-            [(x0 + 1, y0 - 44), (x0 + 46, y0 - 52), (x0 + 46, y0 - 38), (x0 + 1, y0 - 30)],
-            fill=(255, 255, 255),
+            [(x0 + 2 + s_off, y0 - 62 + s_off), (x0 + 64 + s_off, y0 - 74 + s_off),
+             (x0 + 64 + s_off, y0 - 54 + s_off), (x0 + 2 + s_off, y0 - 42 + s_off)],
+            fill=shadow_col,
+        )
+
+        draw.ellipse([x0 - 34, y0 - 10, x0 + 8, y0 + 26], fill=primary_col)
+        draw.ellipse([x0 + 18, y0 - 22, x0 + 60, y0 + 14], fill=alert_col)
+        draw.rectangle([x0 + 2, y0 - 62, x0 + 12, y0 + 8], fill=primary_col)
+        draw.rectangle([x0 + 54, y0 - 74, x0 + 64, y0 - 4], fill=alert_col)
+        draw.polygon(
+            [(x0 + 2, y0 - 62), (x0 + 64, y0 - 74), (x0 + 64, y0 - 54), (x0 + 2, y0 - 42)],
+            fill=primary_col,
         )
 
     else:
-        # 6. Disque tranché en deux moitiés contrastées
-        draw.pieslice([cx - r + 6, cy - r + 6, cx + r + 6, cy + r + 6], 0, 360, fill=shadow_col)
+        # Disque tranché en deux moitiés contrastées + arcs de rotation (esprit didier-sustrac_2)
+        draw.ellipse([cx - r + 9, cy - r + 9, cx + r + 9, cy + r + 9], fill=shadow_col)
+        for arc_r in (r + 9, r + 17):
+            draw.arc([cx - arc_r, cy - arc_r, cx + arc_r, cy + arc_r], 195, 255, fill=primary_col, width=3)
+            draw.arc([cx - arc_r, cy - arc_r, cx + arc_r, cy + arc_r], 15, 75, fill=alert_col, width=3)
         draw.pieslice([cx - r, cy - r, cx + r, cy + r], 180, 360, fill=primary_col)
         draw.pieslice([cx - r, cy - r, cx + r, cy + r], 0, 180, fill=alert_col)
-        draw.ellipse([cx - 15, cy - 15, cx + 15, cy + 15], fill=bg_col)
-        draw.ellipse([cx - 4, cy - 4, cx + 4, cy + 4], fill=(255, 255, 255))
+        for ring in range(26, r - 10, 13):
+            draw.arc([cx - ring, cy - ring, cx + ring, cy + ring], 180, 360, fill=bg_col, width=2)
+            draw.arc([cx - ring, cy - ring, cx + ring, cy + ring], 0, 180, fill=bg_col, width=2)
+        draw.line([(cx - r + 6, cy + r - 6), (cx + r - 6, cy - r + 6)], fill=bg_col, width=5)
+        draw.ellipse([cx - 20, cy - 20, cx + 20, cy + 20], fill=bg_col, outline=primary_col, width=3)
+        draw.ellipse([cx - 5, cy - 5, cx + 5, cy + 5], fill=alert_col)
 
 
-def _draw_eye_visual(draw, cx, cy, rx, ry, primary_col, alert_col, bg_col):
-    """Concept 1 : Grand œil stylisé avec iris, pupille, éclat et pastille loupe."""
+def _draw_concept_visual(draw, concept, bg_col, primary_col, alert_col):
+    """
+    Dessine l'un des 6 concepts en version 100 % graphique (sans texte),
+    positionné pour cohabiter avec le symbole en haut à droite et laisser le bas-gauche libre.
+    """
     shadow_col = tuple(max(0, c - 24) for c in bg_col)
-    draw.polygon(
-        [
-            (cx - rx + 5, cy + 5),
-            (cx - rx // 2 + 5, cy - ry + 5),
-            (cx + rx // 2 + 5, cy - ry + 5),
-            (cx + rx + 5, cy + 5),
-            (cx + rx // 2 + 5, cy + ry + 5),
-            (cx - rx // 2 + 5, cy + ry + 5),
-        ],
-        fill=shadow_col,
-    )
-    draw.polygon(
-        [
-            (cx - rx, cy),
-            (cx - rx // 2, cy - ry),
-            (cx + rx // 2, cy - ry),
-            (cx + rx, cy),
-            (cx + rx // 2, cy + ry),
-            (cx - rx // 2, cy + ry),
-        ],
-        fill=(245, 246, 250),
-    )
-    iris_r = min(rx, ry) - 6
-    draw.ellipse([cx - iris_r, cy - iris_r, cx + iris_r, cy + iris_r], fill=primary_col)
-    pup_r = max(12, iris_r // 2)
-    draw.ellipse([cx - pup_r, cy - pup_r, cx + pup_r, cy + pup_r], fill=bg_col)
-    draw.ellipse([cx - pup_r + 4, cy - pup_r + 4, cx - 2, cy - 2], fill=(255, 255, 255))
-    bx, by, br = cx + rx - 10, cy - ry + 6, 17
-    draw.ellipse([bx - br, by - br, bx + br, by + br], fill=alert_col, outline=bg_col, width=2)
-    draw.line([(bx - 4, by - 6), (bx - 4, by + 3)], fill=bg_col, width=3)
-    draw.ellipse([bx - 6, by + 6, bx - 2, by + 10], fill=bg_col)
+    groove_col = tuple(min(255, c + 24) for c in bg_col)
 
+    if concept == 0:
+        # Concept 0 : Grand œil géométrique avec iris, pupille et éclat net
+        cx, cy, rx, ry = 232, 136, 68, 38
+        draw.polygon(
+            [(cx - rx + 6, cy + 6), (cx - rx // 2 + 6, cy - ry + 6), (cx + rx // 2 + 6, cy - ry + 6),
+             (cx + rx + 6, cy + 6), (cx + rx // 2 + 6, cy + ry + 6), (cx - rx // 2 + 6, cy + ry + 6)],
+            fill=shadow_col,
+        )
+        draw.polygon(
+            [(cx - rx, cy), (cx - rx // 2, cy - ry), (cx + rx // 2, cy - ry),
+             (cx + rx, cy), (cx + rx // 2, cy + ry), (cx - rx // 2, cy + ry)],
+            fill=primary_col,
+        )
+        iris_r = 26
+        draw.ellipse([cx - iris_r, cy - iris_r, cx + iris_r, cy + iris_r], fill=alert_col)
+        draw.ellipse([cx - 12, cy - 12, cx + 12, cy + 12], fill=bg_col)
+        draw.ellipse([cx - 10, cy - 10, cx - 2, cy - 2], fill=primary_col)
 
-def _draw_label_card(draw, x0, y0, x1, y1, short_fmt, seed_byte, primary_col, alert_col, bg_col, fonts):
-    """Concept 2 : Cartouche façon étiquette de bac / fiche catalogue avec code court."""
-    codes = [f"RÉF. {short_fmt}", "ÉDITION 70S", "TEST ?", "MATRICE A", "PRESSAGE"]
-    code_txt = codes[seed_byte % len(codes)]
-    shadow_col = tuple(max(0, c - 24) for c in bg_col)
+    elif concept == 1:
+        # Concept 1 : Grand anneau de vinyle avec sillons et repère/loupe graphique
+        cx, cy, r = 236, 136, 48
+        draw.ellipse([cx - r + 6, cy - r + 6, cx + r + 6, cy + r + 6], fill=shadow_col)
+        draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=bg_col, outline=alert_col, width=5)
+        draw.ellipse([cx - 32, cy - 32, cx + 32, cy + 32], outline=groove_col, width=2)
+        draw.ellipse([cx - 16, cy - 16, cx + 16, cy + 16], fill=primary_col)
+        # Repère aiguille / loupe en diagonale
+        draw.line([(cx + 24, cy + 24), (cx + 58, cy + 58)], fill=alert_col, width=6)
 
-    draw.rounded_rectangle([x0 + 6, y0 + 6, x1 + 6, y1 + 6], radius=8, fill=shadow_col)
-    draw.rounded_rectangle([x0, y0, x1, y1], radius=8, fill=(242, 240, 232), outline=primary_col, width=3)
-    draw.rectangle([x0 + 10, y0 + 10, x1 - 10, y0 + 40], fill=bg_col)
-    draw.text(((x0 + x1) // 2, y0 + 25), code_txt, fill=primary_col, font=fonts["badge"], anchor="mm")
+    elif concept == 2:
+        # Concept 2 : Grande coupe diagonale franche avec double bande d'accent
+        draw.polygon([(145, 0), (500, 0), (500, 195), (45, 195)], fill=groove_col)
+        draw.line([(45, 198), (485, 108)], fill=alert_col, width=7)
+        draw.line([(45, 207), (485, 117)], fill=primary_col, width=3)
 
-    px, py, pr = x1 - 16, y0 + 10, 15
-    draw.ellipse([px - pr, py - pr, px + pr, py + pr], fill=alert_col, outline=bg_col, width=2)
-    draw.text((px, py), "!", fill=bg_col, font=fonts["badge"], anchor="mm")
+    elif concept == 3:
+        # Concept 3 : Deux grands disques qui se répondent avec pont central sans texte
+        cy, r = 136, 36
+        lx, rx = 195, 275
+        draw.ellipse([lx - r + 5, cy - r + 5, lx + r + 5, cy + r + 5], fill=shadow_col)
+        draw.ellipse([rx - r + 5, cy - r + 5, rx + r + 5, cy + r + 5], fill=shadow_col)
+        draw.line([(lx + r - 4, cy), (rx - r + 4, cy)], fill=alert_col, width=6)
+        draw.ellipse([lx - r, cy - r, lx + r, cy + r], fill=primary_col)
+        draw.ellipse([lx - 10, cy - 10, lx + 10, cy + 10], fill=bg_col)
+        draw.ellipse([rx - r, cy - r, rx + r, cy + r], fill=alert_col)
+        draw.ellipse([rx - 10, cy - 10, rx + 10, cy + 10], fill=bg_col)
 
+    elif concept == 4:
+        # Concept 4 : Cassure / éclair oblique franc qui tranche l'espace
+        pts = [(165, 178), (225, 118), (225, 142), (285, 82), (255, 134), (255, 112)]
+        draw.polygon([(x + 6, y + 6) for (x, y) in pts], fill=shadow_col)
+        draw.polygon(pts, fill=alert_col, outline=primary_col)
 
-def _draw_split_diagonal(draw, width, height, primary_col, alert_col, bg_col):
-    """Concept 3 : Séparation diagonale franche avec accent d'alerte."""
-    draw.polygon(
-        [(165, 0), (width, 0), (width, 210), (75, 210)],
-        fill=tuple(min(255, c + 14) for c in bg_col),
-    )
-    draw.line([(75, 215), (width - 18, 118)], fill=alert_col, width=6)
-    draw.line([(75, 223), (width - 18, 126)], fill=primary_col, width=2)
-
-
-def _draw_vs_visual(draw, cx, cy, primary_col, alert_col, bg_col, fonts):
-    """Concept 4 : Deux disques géométriques côte à côte séparés par VS."""
-    r = 46
-    lx, rx = cx - 68, cx + 68
-    shadow_col = tuple(max(0, c - 24) for c in bg_col)
-    draw.ellipse([lx - r + 5, cy - r + 5, lx + r + 5, cy + r + 5], fill=shadow_col)
-    draw.ellipse([rx - r + 5, cy - r + 5, rx + r + 5, cy + r + 5], fill=shadow_col)
-    draw.ellipse([lx - r, cy - r, lx + r, cy + r], fill=primary_col)
-    draw.ellipse([lx - 13, cy - 13, lx + 13, cy + 13], fill=bg_col)
-    draw.ellipse([rx - r, cy - r, rx + r, cy + r], fill=alert_col)
-    draw.ellipse([rx - 13, cy - 13, rx + 13, cy + 13], fill=bg_col)
-    draw.rounded_rectangle([cx - 26, cy - 20, cx + 26, cy + 20], radius=6, fill=bg_col, outline=(255, 255, 255), width=2)
-    draw.text((cx, cy), "VS", fill=(255, 255, 255), font=fonts["vs"], anchor="mm")
-
-
-def _draw_crossed_claim(draw, x0, y0, x1, y1, word, primary_col, alert_col, fonts):
-    """Concept 5 : Mot/mention en gros barré nettement par un trait oblique."""
-    draw.text(((x0 + x1) // 2, (y0 + y1) // 2), word, fill=(255, 255, 255), font=fonts["tag_big"], anchor="mm")
-    draw.line([(x0 + 8, y1 - 2), (x1 - 8, y0 + 2)], fill=alert_col, width=7)
-    draw.line([(x0 + 8, y1 - 8), (x1 - 8, y0 - 4)], fill=primary_col, width=2)
-
-
-def _draw_target_callout(draw, cx, cy, r, primary_col, alert_col, bg_col):
-    """Concept 6 : Cadre/cercle d'indice avec flèche géométrique simple."""
-    draw.ellipse([cx - r, cy - r, cx + r, cy + r], outline=alert_col, width=6)
-    draw.ellipse([cx - r + 13, cy - r + 13, cx + r - 13, cy + r - 13], outline=primary_col, width=2)
-    draw.line([(cx - r - 56, cy), (cx - 12, cy)], fill=primary_col, width=6)
-    draw.polygon(
-        [(cx - 10, cy), (cx - 28, cy - 12), (cx - 28, cy + 12)],
-        fill=alert_col,
-    )
-    draw.ellipse([cx - 7, cy - 7, cx + 7, cy + 7], fill=bg_col)
+    else:
+        # Concept 5 : Ondes concentriques / viseur géométrique à fort contraste
+        cx, cy = 234, 136
+        for rad, col in [(52, primary_col), (36, alert_col), (20, primary_col)]:
+            draw.arc([cx - rad, cy - rad, cx + rad, cy + rad], 0, 360, fill=col, width=4)
+        draw.line([(cx - 62, cy), (cx - 26, cy)], fill=alert_col, width=4)
+        draw.line([(cx + 26, cy), (cx + 62, cy)], fill=alert_col, width=4)
+        draw.ellipse([cx - 7, cy - 7, cx + 7, cy + 7], fill=alert_col)
 
 
 def generate_cover_image(artist, title, format_name, output_path):
     """
-    Génère une pochette 500x500 WebP (< 20 Ko) avec 6 concepts visuels agrandis +
-    grand symbole musical, 3 couleurs max par image, accroches courtes et coin bas gauche libre.
+    Génère une pochette 500x500 WebP (< 20 Ko) avec fond contrasté,
+    grand symbole musical + visuel de concept 100 % graphique, 3 couleurs max
+    et coin bas gauche libre.
     """
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
 
@@ -263,81 +305,50 @@ def generate_cover_image(artist, title, format_name, output_path):
     concept = int(h[2:4], 16) % 6
     b2 = int(h[4:6], 16)
     b3 = int(h[6:8], 16)
+    bg_kind = int(h[8:10], 16) % 5
     symbol_kind = int(h[10:12], 16) % 6
 
     concept_hooks = {
-        0: (
-            "L'ŒIL DU CHINEUR",
-            ["À VÉRIFIER", "LE DÉTAIL CLÉ", "CE QU'ON RATE"],
-        ),
-        1: (
-            f"PRESSAGE {short_fmt}",
-            ["BONNE PIOCHE ?", "PIÈGE CLASSIQUE", "VRAI OU DOUTE ?"],
-        ),
-        2: (
-            "AVANT / APRÈS",
-            ["2 ÉDITIONS", "AVANT / APRÈS", "LE GRAND ÉCART"],
-        ),
-        3: (
-            f"DUEL {short_fmt}",
-            ["LEQUEL CHOISIR ?", "MATCH SERRÉ", "QUI GAGNE ?"],
-        ),
-        4: (
-            "IDÉE REÇUE",
-            ["PAS SI SIMPLE", "FAUX RÉFLEXE", "À NUANCER"],
-        ),
-        5: (
-            "ZONE CIBLÉE",
-            ["REGARDE ICI", "INDICE CLÉ", "À NE PAS MANQUER"],
-        ),
+        0: ("L'ŒIL DU CHINEUR", ["À VÉRIFIER", "LE DÉTAIL CLÉ", "CE QU'ON RATE"]),
+        1: (f"PRESSAGE {short_fmt}", ["BONNE PIOCHE ?", "PIÈGE CLASSIQUE", "VRAI OU DOUTE ?"]),
+        2: ("AVANT / APRÈS", ["2 ÉDITIONS", "AVANT / APRÈS", "LE GRAND ÉCART"]),
+        3: (f"DUEL {short_fmt}", ["LEQUEL CHOISIR ?", "MATCH SERRÉ", "QUI GAGNE ?"]),
+        4: ("IDÉE REÇUE", ["PAS SI SIMPLE", "FAUX RÉFLEXE", "À NUANCER"]),
+        5: ("ZONE CIBLÉE", ["REGARDE ICI", "INDICE CLÉ", "À NE PAS MANQUER"]),
     }
 
     top_label, hooks_list = concept_hooks[concept]
     hook_text = hooks_list[b2 % len(hooks_list)]
 
-    # Bandeau supérieur compact (laisse tout le bas-gauche libre)
+    # 1. Fond contrasté en premier (z-order bas)
+    _draw_contrasted_bg(draw, width, height, bg_kind, bg_col, primary_col, alert_col)
+
+    # 2. Visuel du concept (100 % graphique) + grand symbole musical en haut à droite
+    _draw_concept_visual(draw, concept, bg_col, primary_col, alert_col)
+    _draw_bold_symbol(draw, 385, 118, 70, symbol_kind, bg_col, primary_col, alert_col)
+
+    # 3. Badge catégorie et nom de l'artiste (dessinés après pour ne jamais être coupés)
     draw.rounded_rectangle([24, 22, 235, 56], radius=5, fill=alert_col)
     draw.text((129, 39), top_label, fill=bg_col, font=fonts["badge"], anchor="mm")
 
-    # Nom de l'artiste sous le badge
     artist_upper = artist_clean.upper()
-    if len(artist_upper) > 18:
-        artist_upper = artist_upper[:16] + "…"
+    if len(artist_upper) > 16:
+        artist_upper = artist_upper[:14] + "…"
     draw.text((24, 74), artist_upper, fill=primary_col, font=fonts["artist"], anchor="la")
 
-    # Grand symbole musical d'ambiance en haut à droite
-    _draw_bold_symbol(draw, 428, 72, 42, symbol_kind, bg_col, primary_col, alert_col)
-
-    # Grand dessin de concept sur la zone supérieure / droite-milieu
-    if concept == 0:
-        _draw_eye_visual(draw, 355, 136, 84, 44, primary_col, alert_col, bg_col)
-    elif concept == 1:
-        _draw_label_card(draw, 250, 102, 476, 174, short_fmt, b3, primary_col, alert_col, bg_col, fonts)
-    elif concept == 2:
-        _draw_split_diagonal(draw, width, height, primary_col, alert_col, bg_col)
-    elif concept == 3:
-        _draw_vs_visual(draw, 340, 135, primary_col, alert_col, bg_col, fonts)
-    elif concept == 4:
-        crossed_words = ["100% RARE", "SANS RISQUE", "TOUT PAREIL", "ÉVIDENT"]
-        _draw_crossed_claim(
-            draw, 235, 108, 476, 172, crossed_words[b3 % len(crossed_words)], primary_col, alert_col, fonts
-        )
-    else:
-        _draw_target_callout(draw, 365, 134, 48, primary_col, alert_col, bg_col)
-
-    # Encadré principal d'accroche courte (calé à droite pour garder x < 155, y > 350 vierge)
-    box_x0, box_y0, box_x1, box_y1 = 158, 192, 476, 342
+    # 4. Encadré d'accroche réduit en hauteur pour donner plus de place aux 2 visuels
+    box_x0, box_y0, box_x1, box_y1 = 162, 212, 476, 332
     panel_col = tuple(min(255, c + 14) for c in bg_col)
     draw.rounded_rectangle([box_x0, box_y0, box_x1, box_y1], radius=8, fill=panel_col, outline=primary_col, width=2)
-    draw.rectangle([box_x0, box_y0 + 10, box_x0 + 8, box_y1 - 10], fill=alert_col)
+    draw.rectangle([box_x0, box_y0 + 8, box_x0 + 8, box_y1 - 8], fill=alert_col)
 
-    wrapped_hook = textwrap.wrap(hook_text, width=16)[:3]
-    line_y = box_y0 + 26
+    wrapped_hook = textwrap.wrap(hook_text, width=16)[:2]
+    line_y = box_y0 + 22 if len(wrapped_hook) == 2 else box_y0 + 44
     for line in wrapped_hook:
-        draw.text(((box_x0 + box_x1) // 2 + 4, line_y), line, fill=(255, 255, 255), font=fonts["hook"], anchor="mt")
-        line_y += 42
+        draw.text(((box_x0 + box_x1) // 2 + 4, line_y), line, fill=primary_col, font=fonts["hook"], anchor="mt")
+        line_y += 34
 
-    # Bandeau bas incitatif décalé à droite (coin bas gauche x: 0..155, y: 350..500 reste libre)
+    # 5. Bandeau bas incitatif à droite (coin bas gauche x: 0..155, y: 350..500 reste libre)
     ctas = [
         "VOIR L'ANALYSE  →",
         "LIRE LE GUIDE  →",
@@ -353,6 +364,7 @@ def generate_cover_image(artist, title, format_name, output_path):
     while os.path.getsize(output_path) > 19 * 1024 and quality > 15:
         quality -= 5
         img.save(output_path, "WEBP", quality=quality, method=6)
+
 
 
 
