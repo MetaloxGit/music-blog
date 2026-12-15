@@ -26,8 +26,6 @@ MIN_PRODUCTS = 1  # Seuil minimal de produits pour un artiste
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")
 
 
-
-
 def _load_fonts():
     """Charge des polices lisibles avec repli automatique."""
     candidates_bold = [
@@ -58,6 +56,56 @@ def _load_fonts():
     }
 
 
+def _pick_varied_dark_bg(seed_hex, primary_col, alert_col):
+    """
+    Choisit une couleur de fond sombre variée (bleu nuit, bordeaux, vert sapin, prune, ardoise, etc.)
+    en évitant de se confondre avec primary_col ou alert_col.
+    """
+    candidates = [
+        (12, 18, 34),   # Bleu nuit profond
+        (28, 12, 18),   # Bordeaux / grenat sombre
+        (10, 26, 22),   # Vert sapin / pétrole sombre
+        (22, 12, 32),   # Prune / violet foncé
+        (28, 18, 10),   # Brun cuir / espresso sombre
+        (16, 22, 28),   # Ardoise sombre
+    ]
+    idx = int(seed_hex, 16)
+    for offset in range(len(candidates)):
+        col = candidates[(idx + offset) % len(candidates)]
+        dist_p = sum(abs(a - b) for a, b in zip(col, primary_col))
+        dist_a = sum(abs(a - b) for a, b in zip(col, alert_col))
+        if dist_p > 160 and dist_a > 160:
+            return col
+    return candidates[idx % len(candidates)]
+
+
+def _draw_radial_glow_bg(img, bg_col, edge_col):
+    """
+    Dégradé radial rapide (grille 125x125 mise à l'échelle) du centre sombre vers un bord teinté
+    pour donner de la profondeur sans alourdir le poids WebP.
+    """
+    w, h = img.size
+    gw, gh = 125, 125
+    cx, cy = gw * 0.58, gh * 0.42
+    max_dist = math.hypot(max(cx, gw - cx), max(cy, gh - cy))
+
+    grad = Image.new("RGB", (gw, gh), bg_col)
+    px = grad.load()
+
+    for y in range(gh):
+        dy = y - cy
+        for x in range(gw):
+            t = min(1.0, math.hypot(x - cx, dy) / max_dist)
+            t = t * t * (3.0 - 2.0 * t) * 0.65
+            px[x, y] = (
+                int(bg_col[0] + (edge_col[0] - bg_col[0]) * t),
+                int(bg_col[1] + (edge_col[1] - bg_col[1]) * t),
+                int(bg_col[2] + (edge_col[2] - bg_col[2]) * t),
+            )
+
+    img.paste(grad.resize((w, h), Image.Resampling.BILINEAR), (0, 0))
+
+
 def _draw_contrasted_bg(draw, width, height, kind, bg_col, primary_col, alert_col):
     """Dessine un fond contrasté varié (rayures, zébrures, points, pluie/neige, ondes) en 3 couleurs max."""
     kind = kind % 5
@@ -65,7 +113,6 @@ def _draw_contrasted_bg(draw, width, height, kind, bg_col, primary_col, alert_co
     stripe_light = tuple(min(255, c + 12) for c in bg_col)
 
     if kind == 0:
-        # Rayures diagonales subtiles et contrastées
         for offset in range(-height, width + height, 28):
             draw.line(
                 [(offset, 0), (offset + height, height)],
@@ -73,22 +120,18 @@ def _draw_contrasted_bg(draw, width, height, kind, bg_col, primary_col, alert_co
                 width=6,
             )
     elif kind == 1:
-        # Zébrures / bandes horizontales rythmées
         for y in range(0, height, 24):
             col = stripe_light if (y // 24) % 2 == 0 else bg_col
             draw.rectangle([0, y, width, y + 10], fill=col)
     elif kind == 2:
-        # Grille de points graphiques
         for y in range(18, height - 10, 26):
             for x in range(18, width - 10, 26):
-                # Laisse le coin bas gauche encore plus sobre
                 if x < 155 and y > 350:
                     continue
                 dot_col = primary_col if ((x + y) // 26) % 9 == 0 else stripe_light
                 r = 3 if dot_col == primary_col else 2
                 draw.ellipse([x - r, y - r, x + r, y + r], fill=dot_col)
     elif kind == 3:
-        # Pluie / traits obliques rapides
         for i in range(42):
             px = (i * 47 + 19) % (width - 20) + 10
             py = (i * 73 + 13) % (height - 20) + 10
@@ -97,7 +140,6 @@ def _draw_contrasted_bg(draw, width, height, kind, bg_col, primary_col, alert_co
             col = alert_col if i % 7 == 0 else stripe_light
             draw.line([(px, py), (px - 8, py + 18)], fill=col, width=2)
     else:
-        # Ondes concentriques amples centrées en haut à droite
         ox, oy = 385, 118
         for rad in range(95, 360, 34):
             col = alert_col if (rad // 34) % 4 == 0 else stripe_light
@@ -111,7 +153,6 @@ def _draw_bold_symbol(draw, cx, cy, r, kind, bg_col, primary_col, alert_col):
     groove_col = tuple(min(255, c + 26) for c in bg_col)
 
     if kind == 0:
-        # Vinyle grand format + sillons + arcs de mouvement + ombre franche
         draw.ellipse([cx - r + 9, cy - r + 9, cx + r + 9, cy + r + 9], fill=shadow_col)
         for arc_r in (r + 10, r + 19):
             draw.arc([cx - arc_r, cy - arc_r, cx + arc_r, cy + arc_r], 205, 265, fill=primary_col, width=3)
@@ -123,7 +164,6 @@ def _draw_bold_symbol(draw, cx, cy, r, kind, bg_col, primary_col, alert_col):
         draw.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill=bg_col)
 
     elif kind == 1:
-        # Éclair musical tranchant + sillage de vitesse + ombre franche
         pts = [
             (cx + 18, cy - r),
             (cx - 34, cy - 4),
@@ -138,7 +178,6 @@ def _draw_bold_symbol(draw, cx, cy, r, kind, bg_col, primary_col, alert_col):
         draw.polygon(pts, fill=alert_col, outline=primary_col)
 
     elif kind == 2:
-        # Ondes / pulsations concentriques dynamiques + cœur vif
         draw.ellipse([cx - r + 8, cy - r + 8, cx + r + 8, cy + r + 8], fill=shadow_col)
         for idx, rad in enumerate([r, int(r * 0.74), int(r * 0.48), int(r * 0.24)]):
             col = primary_col if idx % 2 == 0 else alert_col
@@ -146,7 +185,6 @@ def _draw_bold_symbol(draw, cx, cy, r, kind, bg_col, primary_col, alert_col):
         draw.ellipse([cx - 10, cy - 10, cx + 10, cy + 10], fill=primary_col)
 
     elif kind == 3:
-        # Loupe / cible vinyle avec arcs de scan et ombre franche
         draw.ellipse([cx - r + 9, cy - r + 9, cx + r + 9, cy + r + 9], fill=shadow_col)
         draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=primary_col)
         draw.ellipse([cx - r + 15, cy - r + 15, cx + r - 15, cy + r - 15], fill=bg_col)
@@ -156,7 +194,6 @@ def _draw_bold_symbol(draw, cx, cy, r, kind, bg_col, primary_col, alert_col):
         draw.ellipse([cx - 12, cy - 12, cx + 12, cy + 12], fill=alert_col)
 
     elif kind == 4:
-        # Double croche graphique grand format + traînée de mouvement + ombre franche
         x0, y0 = cx - 22, cy + 20
         s_off = 9
         draw.ellipse([x0 - 34 + s_off, y0 - 10 + s_off, x0 + 8 + s_off, y0 + 26 + s_off], fill=shadow_col)
@@ -179,7 +216,6 @@ def _draw_bold_symbol(draw, cx, cy, r, kind, bg_col, primary_col, alert_col):
         )
 
     else:
-        # Disque tranché en deux moitiés contrastées + arcs de rotation (esprit didier-sustrac_2)
         draw.ellipse([cx - r + 9, cy - r + 9, cx + r + 9, cy + r + 9], fill=shadow_col)
         for arc_r in (r + 9, r + 17):
             draw.arc([cx - arc_r, cy - arc_r, cx + arc_r, cy + arc_r], 195, 255, fill=primary_col, width=3)
@@ -203,7 +239,6 @@ def _draw_concept_visual(draw, concept, bg_col, primary_col, alert_col):
     groove_col = tuple(min(255, c + 24) for c in bg_col)
 
     if concept == 0:
-        # Concept 0 : Grand œil géométrique avec iris, pupille et éclat net
         cx, cy, rx, ry = 232, 136, 68, 38
         draw.polygon(
             [(cx - rx + 6, cy + 6), (cx - rx // 2 + 6, cy - ry + 6), (cx + rx // 2 + 6, cy - ry + 6),
@@ -221,23 +256,19 @@ def _draw_concept_visual(draw, concept, bg_col, primary_col, alert_col):
         draw.ellipse([cx - 10, cy - 10, cx - 2, cy - 2], fill=primary_col)
 
     elif concept == 1:
-        # Concept 1 : Grand anneau de vinyle avec sillons et repère/loupe graphique
         cx, cy, r = 236, 136, 48
         draw.ellipse([cx - r + 6, cy - r + 6, cx + r + 6, cy + r + 6], fill=shadow_col)
         draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=bg_col, outline=alert_col, width=5)
         draw.ellipse([cx - 32, cy - 32, cx + 32, cy + 32], outline=groove_col, width=2)
         draw.ellipse([cx - 16, cy - 16, cx + 16, cy + 16], fill=primary_col)
-        # Repère aiguille / loupe en diagonale
         draw.line([(cx + 24, cy + 24), (cx + 58, cy + 58)], fill=alert_col, width=6)
 
     elif concept == 2:
-        # Concept 2 : Grande coupe diagonale franche avec double bande d'accent
         draw.polygon([(145, 0), (500, 0), (500, 195), (45, 195)], fill=groove_col)
         draw.line([(45, 198), (485, 108)], fill=alert_col, width=7)
         draw.line([(45, 207), (485, 117)], fill=primary_col, width=3)
 
     elif concept == 3:
-        # Concept 3 : Deux grands disques qui se répondent avec pont central sans texte
         cy, r = 136, 36
         lx, rx = 195, 275
         draw.ellipse([lx - r + 5, cy - r + 5, lx + r + 5, cy + r + 5], fill=shadow_col)
@@ -249,13 +280,11 @@ def _draw_concept_visual(draw, concept, bg_col, primary_col, alert_col):
         draw.ellipse([rx - 10, cy - 10, rx + 10, cy + 10], fill=bg_col)
 
     elif concept == 4:
-        # Concept 4 : Cassure / éclair oblique franc qui tranche l'espace
         pts = [(165, 178), (225, 118), (225, 142), (285, 82), (255, 134), (255, 112)]
         draw.polygon([(x + 6, y + 6) for (x, y) in pts], fill=shadow_col)
         draw.polygon(pts, fill=alert_col, outline=primary_col)
 
     else:
-        # Concept 5 : Ondes concentriques / viseur géométrique à fort contraste
         cx, cy = 234, 136
         for rad, col in [(52, primary_col), (36, alert_col), (20, primary_col)]:
             draw.arc([cx - rad, cy - rad, cx + rad, cy + rad], 0, 360, fill=col, width=4)
@@ -304,7 +333,6 @@ def generate_cover_image(artist, title, format_name, output_path):
     img = Image.new("RGB", (width, height), bg_col)
     _draw_radial_glow_bg(img, bg_col, edge_col)
     draw = ImageDraw.Draw(img)
-
     fonts = _load_fonts()
 
     concept = int(h[2:4], 16) % 6
@@ -325,59 +353,6 @@ def generate_cover_image(artist, title, format_name, output_path):
     top_label, hooks_list = concept_hooks[concept]
     hook_text = hooks_list[b2 % len(hooks_list)]
 
-
-def _pick_varied_dark_bg(seed_hex, primary_col, alert_col):
-    """
-    Choisit une couleur de fond sombre variée (bleu nuit, bordeaux, vert sapin, prune, ardoise, etc.)
-    en évitant de se confondre avec primary_col ou alert_col.
-    """
-    candidates = [
-        (12, 18, 34),   # Bleu nuit profond
-        (28, 12, 18),   # Bordeaux / grenat sombre
-        (10, 26, 22),   # Vert sapin / pétrole sombre
-        (22, 12, 32),   # Prune / violet foncé
-        (28, 18, 10),   # Brun cuir / espresso sombre
-        (16, 22, 28),   # Ardoise sombre
-    ]
-    idx = int(seed_hex, 16)
-    for offset in range(len(candidates)):
-        col = candidates[(idx + offset) % len(candidates)]
-        # Vérifie que la couleur n'est pas trop proche de primary_col ou alert_col
-        dist_p = sum(abs(a - b) for a, b in zip(col, primary_col))
-        dist_a = sum(abs(a - b) for a, b in zip(col, alert_col))
-        if dist_p > 160 and dist_a > 160:
-            return col
-    return candidates[idx % len(candidates)]
-
-
-def _draw_radial_glow_bg(img, bg_col, edge_col):
-    """
-    Dégradé radial rapide (grille 125x125 mise à l'échelle) du centre sombre vers un bord teinté
-    pour donner de la profondeur sans alourdir le poids WebP.
-    """
-    w, h = img.size
-    gw, gh = 125, 125
-    cx, cy = gw * 0.58, gh * 0.42
-    max_dist = math.hypot(max(cx, gw - cx), max(cy, gh - cy))
-
-    grad = Image.new("RGB", (gw, gh), bg_col)
-    px = grad.load()
-
-    for y in range(gh):
-        dy = y - cy
-        for x in range(gw):
-            t = min(1.0, math.hypot(x - cx, dy) / max_dist)
-            t = t * t * (3.0 - 2.0 * t) * 0.65  # Intensité maîtrisée pour garder un bon contraste
-            px[x, y] = (
-                int(bg_col[0] + (edge_col[0] - bg_col[0]) * t),
-                int(bg_col[1] + (edge_col[1] - bg_col[1]) * t),
-                int(bg_col[2] + (edge_col[2] - bg_col[2]) * t),
-            )
-
-    img.paste(grad.resize((w, h), Image.Resampling.BILINEAR), (0, 0))
-
-
-
     # 1. Fond contrasté en premier (z-order bas)
     _draw_contrasted_bg(draw, width, height, bg_kind, bg_col, primary_col, alert_col)
 
@@ -397,7 +372,7 @@ def _draw_radial_glow_bg(img, bg_col, edge_col):
     # 4. Encadré d'accroche réduit en hauteur pour donner plus de place aux 2 visuels
     box_x0, box_y0, box_x1, box_y1 = 162, 212, 476, 332
     panel_col = tuple(min(255, c + 14) for c in bg_col)
-        # Ombre nette sous l'encadré principal
+    # Ombre nette sous l'encadré principal
     draw.rounded_rectangle([box_x0 + 6, box_y0 + 6, box_x1 + 6, box_y1 + 6], radius=8, fill=shadow_col)
     draw.rounded_rectangle([box_x0, box_y0, box_x1, box_y1], radius=8, fill=panel_col, outline=primary_col, width=2)
     draw.rectangle([box_x0, box_y0 + 8, box_x0 + 8, box_y1 - 8], fill=alert_col)
@@ -426,6 +401,7 @@ def _draw_radial_glow_bg(img, bg_col, edge_col):
     while os.path.getsize(output_path) > 19 * 1024 and quality > 15:
         quality -= 5
         img.save(output_path, "WEBP", quality=quality, method=6)
+
 
 
 
