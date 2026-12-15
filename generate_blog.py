@@ -58,52 +58,54 @@ def _load_fonts():
 
 def _pick_varied_dark_bg(seed_hex, primary_col, alert_col):
     """
-    Choisit une couleur de fond sombre variée (bleu nuit, bordeaux, vert sapin, prune, ardoise, etc.)
-    en évitant de se confondre avec primary_col ou alert_col.
+    Choisit une base sombre variée et riche pour supporter un dégradé radial bien visible
+    sans écraser le texte ni se confondre avec primary_col ou alert_col.
     """
     candidates = [
-        (12, 18, 34),   # Bleu nuit profond
-        (28, 12, 18),   # Bordeaux / grenat sombre
-        (10, 26, 22),   # Vert sapin / pétrole sombre
-        (22, 12, 32),   # Prune / violet foncé
-        (28, 18, 10),   # Brun cuir / espresso sombre
-        (16, 22, 28),   # Ardoise sombre
+        (16, 28, 66),   # Bleu roi / cobalt profond
+        (58, 16, 48),   # Magenta / prune intense
+        (14, 54, 42),   # Vert émeraude sombre
+        (64, 22, 16),   # Rouge / corail foncé
+        (46, 20, 74),   # Violet électrique sombre
+        (62, 36, 12),   # Ambre / cuivre foncé
     ]
     idx = int(seed_hex, 16)
     for offset in range(len(candidates)):
         col = candidates[(idx + offset) % len(candidates)]
         dist_p = sum(abs(a - b) for a, b in zip(col, primary_col))
         dist_a = sum(abs(a - b) for a, b in zip(col, alert_col))
-        if dist_p > 160 and dist_a > 160:
+        if dist_p > 150 and dist_a > 150:
             return col
     return candidates[idx % len(candidates)]
 
 
 def _draw_radial_glow_bg(img, bg_col, edge_col):
     """
-    Dégradé radial rapide (grille 125x125 mise à l'échelle) du centre sombre vers un bord teinté
-    pour donner de la profondeur sans alourdir le poids WebP.
+    Dégradé radial plus prononcé (grille 125x125 mise à l'échelle) :
+    légèrement plus sombre au centre, plus lumineux et saturé vers les bords.
     """
     w, h = img.size
     gw, gh = 125, 125
-    cx, cy = gw * 0.58, gh * 0.42
+    cx, cy = gw * 0.56, gh * 0.44
     max_dist = math.hypot(max(cx, gw - cx), max(cy, gh - cy))
 
-    grad = Image.new("RGB", (gw, gh), bg_col)
+    center_col = tuple(max(0, int(c * 0.78)) for c in bg_col)
+    grad = Image.new("RGB", (gw, gh), center_col)
     px = grad.load()
 
     for y in range(gh):
         dy = y - cy
         for x in range(gw):
             t = min(1.0, math.hypot(x - cx, dy) / max_dist)
-            t = t * t * (3.0 - 2.0 * t) * 0.65
+            t = (t * t * (3.0 - 2.0 * t)) * 0.92
             px[x, y] = (
-                int(bg_col[0] + (edge_col[0] - bg_col[0]) * t),
-                int(bg_col[1] + (edge_col[1] - bg_col[1]) * t),
-                int(bg_col[2] + (edge_col[2] - bg_col[2]) * t),
+                int(center_col[0] + (edge_col[0] - center_col[0]) * t),
+                int(center_col[1] + (edge_col[1] - center_col[1]) * t),
+                int(center_col[2] + (edge_col[2] - center_col[2]) * t),
             )
 
     img.paste(grad.resize((w, h), Image.Resampling.BILINEAR), (0, 0))
+
 
 
 def _draw_contrasted_bg(draw, width, height, kind, bg_col, primary_col, alert_col):
@@ -327,7 +329,7 @@ def generate_cover_image(artist, title, format_name, output_path):
     ]
     bg_col, primary_col, alert_col = palettes[int(h[0:2], 16) % len(palettes)]
     bg_col = _pick_varied_dark_bg(h[12:14], primary_col, alert_col)
-    edge_col = tuple(min(255, c + 42) for c in bg_col)
+    edge_col = tuple(min(255, int(c * 1.65) + 35) for c in bg_col)
     shadow_col = tuple(max(0, c - 10) for c in bg_col)
 
     img = Image.new("RGB", (width, height), bg_col)
