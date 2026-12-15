@@ -297,9 +297,14 @@ def generate_cover_image(artist, title, format_name, output_path):
         ((24, 14, 16), (255, 92, 64), (255, 220, 80)),  # Sombre / Orange vif / Jaune clair
     ]
     bg_col, primary_col, alert_col = palettes[int(h[0:2], 16) % len(palettes)]
+    bg_col = _pick_varied_dark_bg(h[12:14], primary_col, alert_col)
+    edge_col = tuple(min(255, c + 42) for c in bg_col)
+    shadow_col = tuple(max(0, c - 10) for c in bg_col)
 
     img = Image.new("RGB", (width, height), bg_col)
+    _draw_radial_glow_bg(img, bg_col, edge_col)
     draw = ImageDraw.Draw(img)
+
     fonts = _load_fonts()
 
     concept = int(h[2:4], 16) % 6
@@ -320,6 +325,59 @@ def generate_cover_image(artist, title, format_name, output_path):
     top_label, hooks_list = concept_hooks[concept]
     hook_text = hooks_list[b2 % len(hooks_list)]
 
+
+def _pick_varied_dark_bg(seed_hex, primary_col, alert_col):
+    """
+    Choisit une couleur de fond sombre variée (bleu nuit, bordeaux, vert sapin, prune, ardoise, etc.)
+    en évitant de se confondre avec primary_col ou alert_col.
+    """
+    candidates = [
+        (12, 18, 34),   # Bleu nuit profond
+        (28, 12, 18),   # Bordeaux / grenat sombre
+        (10, 26, 22),   # Vert sapin / pétrole sombre
+        (22, 12, 32),   # Prune / violet foncé
+        (28, 18, 10),   # Brun cuir / espresso sombre
+        (16, 22, 28),   # Ardoise sombre
+    ]
+    idx = int(seed_hex, 16)
+    for offset in range(len(candidates)):
+        col = candidates[(idx + offset) % len(candidates)]
+        # Vérifie que la couleur n'est pas trop proche de primary_col ou alert_col
+        dist_p = sum(abs(a - b) for a, b in zip(col, primary_col))
+        dist_a = sum(abs(a - b) for a, b in zip(col, alert_col))
+        if dist_p > 160 and dist_a > 160:
+            return col
+    return candidates[idx % len(candidates)]
+
+
+def _draw_radial_glow_bg(img, bg_col, edge_col):
+    """
+    Dégradé radial rapide (grille 125x125 mise à l'échelle) du centre sombre vers un bord teinté
+    pour donner de la profondeur sans alourdir le poids WebP.
+    """
+    w, h = img.size
+    gw, gh = 125, 125
+    cx, cy = gw * 0.58, gh * 0.42
+    max_dist = math.hypot(max(cx, gw - cx), max(cy, gh - cy))
+
+    grad = Image.new("RGB", (gw, gh), bg_col)
+    px = grad.load()
+
+    for y in range(gh):
+        dy = y - cy
+        for x in range(gw):
+            t = min(1.0, math.hypot(x - cx, dy) / max_dist)
+            t = t * t * (3.0 - 2.0 * t) * 0.65  # Intensité maîtrisée pour garder un bon contraste
+            px[x, y] = (
+                int(bg_col[0] + (edge_col[0] - bg_col[0]) * t),
+                int(bg_col[1] + (edge_col[1] - bg_col[1]) * t),
+                int(bg_col[2] + (edge_col[2] - bg_col[2]) * t),
+            )
+
+    img.paste(grad.resize((w, h), Image.Resampling.BILINEAR), (0, 0))
+
+
+
     # 1. Fond contrasté en premier (z-order bas)
     _draw_contrasted_bg(draw, width, height, bg_kind, bg_col, primary_col, alert_col)
 
@@ -339,6 +397,8 @@ def generate_cover_image(artist, title, format_name, output_path):
     # 4. Encadré d'accroche réduit en hauteur pour donner plus de place aux 2 visuels
     box_x0, box_y0, box_x1, box_y1 = 162, 212, 476, 332
     panel_col = tuple(min(255, c + 14) for c in bg_col)
+        # Ombre nette sous l'encadré principal
+    draw.rounded_rectangle([box_x0 + 6, box_y0 + 6, box_x1 + 6, box_y1 + 6], radius=8, fill=shadow_col)
     draw.rounded_rectangle([box_x0, box_y0, box_x1, box_y1], radius=8, fill=panel_col, outline=primary_col, width=2)
     draw.rectangle([box_x0, box_y0 + 8, box_x0 + 8, box_y1 - 8], fill=alert_col)
 
@@ -355,6 +415,8 @@ def generate_cover_image(artist, title, format_name, output_path):
         "TOUS LES REPÈRES  →",
     ]
     cta_label = ctas[b3 % len(ctas)]
+    # Ombre nette sous le bouton CTA
+    draw.rounded_rectangle([165 + 5, 424 + 5, 476 + 5, 468 + 5], radius=6, fill=shadow_col)
     draw.rounded_rectangle([165, 424, 476, 468], radius=6, fill=primary_col)
     draw.text((320, 446), cta_label, fill=bg_col, font=fonts["cta"], anchor="mm")
 
