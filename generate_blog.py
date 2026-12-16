@@ -235,16 +235,19 @@ def _draw_bold_symbol(draw, cx, cy, r, kind, bg_col, primary_col, alert_col):
 def _draw_concept_visual(draw, concept, bg_col, primary_col, alert_col):
     """
     Dessine l'un des 6 concepts en version 100 % graphique (sans texte),
-    positionné pour cohabiter avec le symbole en haut à droite et laisser le bas-gauche libre.
+    décalé vers la gauche et le bas avec ombre décalée franche.
     """
     shadow_col = tuple(max(0, c - 24) for c in bg_col)
     groove_col = tuple(min(255, c + 24) for c in bg_col)
+    s_off = 6
 
     if concept == 0:
-        cx, cy, rx, ry = 232, 136, 68, 38
+        # Concept 0 : Grand œil géométrique décalé bas-gauche
+        cx, cy, rx, ry = 212, 148, 66, 36
         draw.polygon(
-            [(cx - rx + 6, cy + 6), (cx - rx // 2 + 6, cy - ry + 6), (cx + rx // 2 + 6, cy - ry + 6),
-             (cx + rx + 6, cy + 6), (cx + rx // 2 + 6, cy + ry + 6), (cx - rx // 2 + 6, cy + ry + 6)],
+            [(cx - rx + s_off, cy + s_off), (cx - rx // 2 + s_off, cy - ry + s_off),
+             (cx + rx // 2 + s_off, cy - ry + s_off), (cx + rx + s_off, cy + s_off),
+             (cx + rx // 2 + s_off, cy + ry + s_off), (cx - rx // 2 + s_off, cy + ry + s_off)],
             fill=shadow_col,
         )
         draw.polygon(
@@ -252,47 +255,67 @@ def _draw_concept_visual(draw, concept, bg_col, primary_col, alert_col):
              (cx + rx, cy), (cx + rx // 2, cy + ry), (cx - rx // 2, cy + ry)],
             fill=primary_col,
         )
-        iris_r = 26
+        iris_r = 25
         draw.ellipse([cx - iris_r, cy - iris_r, cx + iris_r, cy + iris_r], fill=alert_col)
-        draw.ellipse([cx - 12, cy - 12, cx + 12, cy + 12], fill=bg_col)
-        draw.ellipse([cx - 10, cy - 10, cx - 2, cy - 2], fill=primary_col)
+        draw.ellipse([cx - 11, cy - 11, cx + 11, cy + 11], fill=bg_col)
+        draw.ellipse([cx - 9, cy - 9, cx - 2, cy - 2], fill=primary_col)
 
     elif concept == 1:
-        cx, cy, r = 236, 136, 48
-        draw.ellipse([cx - r + 6, cy - r + 6, cx + r + 6, cy + r + 6], fill=shadow_col)
+        # Concept 1 : Grand anneau de vinyle + repère décalé bas-gauche
+        cx, cy, r = 214, 148, 46
+        draw.ellipse([cx - r + s_off, cy - r + s_off, cx + r + s_off, cy + r + s_off], fill=shadow_col)
+        draw.line([(cx + 22 + s_off, cy + 22 + s_off), (cx + 54 + s_off, cy + 54 + s_off)], fill=shadow_col, width=6)
         draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=bg_col, outline=alert_col, width=5)
-        draw.ellipse([cx - 32, cy - 32, cx + 32, cy + 32], outline=groove_col, width=2)
-        draw.ellipse([cx - 16, cy - 16, cx + 16, cy + 16], fill=primary_col)
-        draw.line([(cx + 24, cy + 24), (cx + 58, cy + 58)], fill=alert_col, width=6)
+        draw.ellipse([cx - 30, cy - 30, cx + 30, cy + 30], outline=groove_col, width=2)
+        draw.ellipse([cx - 15, cy - 15, cx + 15, cy + 15], fill=primary_col)
+        draw.line([(cx + 22, cy + 22), (cx + 54, cy + 54)], fill=alert_col, width=6)
 
     elif concept == 2:
-        draw.polygon([(145, 0), (500, 0), (500, 195), (45, 195)], fill=groove_col)
-        draw.line([(45, 198), (485, 108)], fill=alert_col, width=7)
-        draw.line([(45, 207), (485, 117)], fill=primary_col, width=3)
+        # Concept 2 : Grande coupe diagonale franche décalée bas-gauche
+        poly_pts = [(125, 12), (480, 12), (480, 206), (25, 206)]
+        draw.polygon([(x + s_off, y + s_off) for (x, y) in poly_pts], fill=shadow_col)
+        draw.line([(25 + s_off, 209 + s_off), (465 + s_off, 119 + s_off)], fill=shadow_col, width=7)
+        draw.polygon(poly_pts, fill=groove_col)
+        draw.line([(25, 209), (465, 119)], fill=alert_col, width=7)
+        draw.line([(25, 218), (465, 128)], fill=primary_col, width=3)
 
     elif concept == 3:
-        cy, r = 136, 36
-        lx, rx = 195, 275
-        draw.ellipse([lx - r + 5, cy - r + 5, lx + r + 5, cy + r + 5], fill=shadow_col)
-        draw.ellipse([rx - r + 5, cy - r + 5, rx + r + 5, cy + r + 5], fill=shadow_col)
+        # Concept 3 : Deux grands disques reliés décalés bas-gauche
+        cy, r = 148, 34
+        lx, rx = 175, 251
+        draw.ellipse([lx - r + s_off, cy - r + s_off, lx + r + s_off, cy + r + s_off], fill=shadow_col)
+        draw.ellipse([rx - r + s_off, cy - r + s_off, rx + r + s_off, cy + r + s_off], fill=shadow_col)
+        draw.line([(lx + r - 4 + s_off, cy + s_off), (rx - r + 4 + s_off, cy + s_off)], fill=shadow_col, width=6)
         draw.line([(lx + r - 4, cy), (rx - r + 4, cy)], fill=alert_col, width=6)
         draw.ellipse([lx - r, cy - r, lx + r, cy + r], fill=primary_col)
-        draw.ellipse([lx - 10, cy - 10, lx + 10, cy + 10], fill=bg_col)
+        draw.ellipse([lx - 9, cy - 9, lx + 9, cy + 9], fill=bg_col)
         draw.ellipse([rx - r, cy - r, rx + r, cy + r], fill=alert_col)
-        draw.ellipse([rx - 10, cy - 10, rx + 10, cy + 10], fill=bg_col)
+        draw.ellipse([rx - 9, cy - 9, rx + 9, cy + 9], fill=bg_col)
 
     elif concept == 4:
-        pts = [(165, 178), (225, 118), (225, 142), (285, 82), (255, 134), (255, 112)]
-        draw.polygon([(x + 6, y + 6) for (x, y) in pts], fill=shadow_col)
+        # Concept 4 : Cassure / éclair oblique franc décalé bas-gauche
+        pts = [(145, 190), (205, 130), (205, 154), (265, 94), (235, 146), (235, 124)]
+        draw.polygon([(x + s_off, y + s_off) for (x, y) in pts], fill=shadow_col)
         draw.polygon(pts, fill=alert_col, outline=primary_col)
 
     else:
-        cx, cy = 234, 136
-        for rad, col in [(52, primary_col), (36, alert_col), (20, primary_col)]:
+        # Concept 5 : Ondes concentriques / cible décalée vers la gauche et le bas
+        cx, cy = 212, 148
+        for rad in [50, 34, 19]:
+            draw.arc(
+                [cx - rad + s_off, cy - rad + s_off, cx + rad + s_off, cy + rad + s_off],
+                0, 360, fill=shadow_col, width=4,
+            )
+        draw.line([(cx - 60 + s_off, cy + s_off), (cx - 24 + s_off, cy + s_off)], fill=shadow_col, width=4)
+        draw.line([(cx + 24 + s_off, cy + s_off), (cx + 60 + s_off, cy + s_off)], fill=shadow_col, width=4)
+        draw.ellipse([cx - 7 + s_off, cy - 7 + s_off, cx + 7 + s_off, cy + 7 + s_off], fill=shadow_col)
+
+        for rad, col in [(50, primary_col), (34, alert_col), (19, primary_col)]:
             draw.arc([cx - rad, cy - rad, cx + rad, cy + rad], 0, 360, fill=col, width=4)
-        draw.line([(cx - 62, cy), (cx - 26, cy)], fill=alert_col, width=4)
-        draw.line([(cx + 26, cy), (cx + 62, cy)], fill=alert_col, width=4)
+        draw.line([(cx - 60, cy), (cx - 24, cy)], fill=alert_col, width=4)
+        draw.line([(cx + 24, cy), (cx + 60, cy)], fill=alert_col, width=4)
         draw.ellipse([cx - 7, cy - 7, cx + 7, cy + 7], fill=alert_col)
+
 
 
 def generate_cover_image(artist, title, format_name, output_path):
@@ -362,17 +385,20 @@ def generate_cover_image(artist, title, format_name, output_path):
     _draw_concept_visual(draw, concept, bg_col, primary_col, alert_col)
     _draw_bold_symbol(draw, 385, 118, 70, symbol_kind, bg_col, primary_col, alert_col)
 
-    # 3. Badge catégorie et nom de l'artiste (dessinés après pour ne jamais être coupés)
+    # 3. Badge catégorie et nom de l'artiste avec ombre décalée nette
+    draw.rounded_rectangle([24 + 4, 22 + 4, 235 + 4, 56 + 4], radius=5, fill=shadow_col)
     draw.rounded_rectangle([24, 22, 235, 56], radius=5, fill=alert_col)
     draw.text((129, 39), top_label, fill=bg_col, font=fonts["badge"], anchor="mm")
 
     artist_upper = artist_clean.upper()
     if len(artist_upper) > 16:
         artist_upper = artist_upper[:14] + "…"
+    draw.text((24 + 3, 74 + 3), artist_upper, fill=shadow_col, font=fonts["artist"], anchor="la")
     draw.text((24, 74), artist_upper, fill=primary_col, font=fonts["artist"], anchor="la")
 
+
     # 4. Encadré d'accroche réduit en hauteur pour donner plus de place aux 2 visuels
-    box_x0, box_y0, box_x1, box_y1 = 162, 212, 476, 332
+    box_x0, box_y0, box_x1, box_y1 = 156, 224, 472, 342
     panel_col = tuple(min(255, c + 14) for c in bg_col)
     # Ombre nette sous l'encadré principal
     draw.rounded_rectangle([box_x0 + 6, box_y0 + 6, box_x1 + 6, box_y1 + 6], radius=8, fill=shadow_col)
