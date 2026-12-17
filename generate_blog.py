@@ -827,17 +827,61 @@ Les données JSON ci-dessus sont ta seule source de vérité pour le matériel. 
 5. SECTION CONSEILS (CONSERVATION / ENTRETIEN)
 ==================================================
 
-Ajoute une section H2 (`##`) en fin d'article contenant un unique conseil pratique d'expert, concret et directement exploitable, lié au(x) support(s) physique(s) musical(aux) présentés dans l'article (vinyle, CD, cassette audio) pour cet artiste.
+Ajoute une section H2 (##) en fin d'article contenant UN SEUL conseil pratique d'expert, très concret et directement exploitable, lié au(x) support(s) physique(s) présents dans le JSON (vinyle, CD, cassette audio).
 
-Adapte ton approche selon ce qui figure dans l'article :
-- S'il n'y a qu'un seul format : cible ce support précis et le contexte des fiches (ex. édition neuve, réédition, occasion, coffret).
-- S'il y a plusieurs formats (ex. vinyle + CD ou vinyle + cassette) : soit tu choisis un angle transversal pertinent pour l'ensemble (rangement cohérent d'une discographie multi-formats, conditions d'exposition à la lumière/chaleur, vérification à la réception de plusieurs pièces), soit tu relies deux formats par un point commun concret (ex. comparer ou harmoniser l'entretien/le stockage entre galette et bande magnétique, ou la gestion des livrets/inserts selon les éditions).
+RÈGLE D'OR : Ne récite jamais de banalités ("rangez vos vinyles à la verticale", "évitez le soleil"). Pioche UN angle technique précis et explique brièvement le « pourquoi » physique ou sonore.
 
-Pour éviter toute répétition d'un article à l'autre :
-- Choisis un angle différent des articles précédents en piochant librement dans des familles de sujets variées : manipulation et empreintes/rayures, environnement (humidité, écarts de température, soleil), organisation et classement de collection, entretien du matériel de lecture (cellule/diamant, optique laser, têtes/cabestan), préparation avant première écoute, contrôle à la réception/achat, ou préservation des éléments éditoriaux (livret, insert, obi, digipack, boîtier cristal).
-- Appuie-toi sur les détails concrets des fiches produit de l'artiste (formats présents, nature des éditions, état ou particularités) plutôt que de réciter une liste d'astuces génériques.
-- Explique brièvement le « pourquoi » (impact sur la durée de vie, la fiabilité de lecture ou la qualité d'écoute) pour apporter une vraie valeur ajoutée.
-- Évite les tournures répétitives, les formules creuses et les introductions clichés.
+PRIORITÉ AUX DÉCLENCHEURS DU JSON (si présents dans la fiche produit) :
+
+Grade VG ou G : rappelle que le VG est souvent le meilleur rapport écoute/prix (~25 % du prix NM) et qu'en Goldmine « Good n'est pas bon » (bruit de fond marqué, réservé aux raretés).
+
+Édition japonaise / OBI / insert / digipak : souligne la valeur de ces éléments éditoriaux et la fragilité des boîtiers carton digipak face aux boîtiers cristal (jewel case) remplaçables.
+
+CD d'avant 1994 ou pressage PDO (1988-1993) : évoque l'absence de code IFPI (système apparu en ~1994) ou la vérification du disc rot/bronzing (extraction FLAC préventive si les dernières pistes brunissent).
+
+Vinyle 12" en 45 tours : rappelle de vérifier la vitesse si le son paraît altéré.
+
+Cassette Type II/IV ou années 1975-1990 : cible l'égalisation 70 µs (vs 120 µs) ou le syndrome de bande collante (Sticky-Shed Syndrome : arrêter immédiatement en cas de grincement ou dépôt brunâtre).
+
+SINON, PIOCHE UN SEUL ANGLE TECHNIQUE PARMI CETTE BANQUE :
+
+[Vinyle - Cire morte / Authentification] : lire les matrices du runout à la lumière rasante + zoom smartphone (sans flash) pour distinguer 1/I et 0/O, ou repérer les gravures d'ingénieurs (RVG, STERLING, BG, KP).
+
+[Vinyle - Pochettes] : bannir les pochettes extérieures en PVC souple dont le dégazage (outgassing) crée un voile laiteux irréversible sur le vinyle.
+
+[Vinyle - Nettoyage] : brosse carbone avant lecture ; si lavage humide (eau distillée + 1 goutte de liquide vaisselle neutre), séchage complet à l'air libre avant remise sous pochette pour éviter les micro-moisissures.
+
+[Vinyle - Expédition] : toujours sortir le disque de sa pochette cartonnée avant envoi avec plaques de calage pour éviter les tranches fendues (seam splits).
+
+[CD - Anatomie optique] : la couche de données est juste sous l'étiquette (pas sous la face brillante). Essuyer droit du centre vers le bord (jamais en cercles, jamais d'acétone) et vérifier les micro-trous (pinholes) face à la lumière.
+
+[CD - Mastering / Boîtiers] : se méfier de la Loudness War sur les remasters des années 2000 et retirer immédiatement les vieux carrés de mousse des anciens coffrets multi-CD (ils collent aux disques).
+
+[CD - Codes SID / IFPI] : distinguer le code mastering (L..., usine du glass master) du code moulé (sans L, presse d'injection) pour repérer les repressages sous licence.
+
+[Cassette - Patin en feutre] : contrôler la présence du pressure pad sous la fenêtre ; absent, il fait perdre les aigus mais se remplace facilement à la pince brucelle.
+
+[Cassette - Moisissure] : inspecter la tranche de la bobine et l'amorce ; une bande moisie doit être mise en quarantaine (ne jamais la lire dans une platine saine pour ne pas contaminer les têtes et le cabestan).
+
+[Multi-formats / Chine & Stockage] : se fier à l'historique des ventes réalisées (et non aux prix affichés), distinguer les grades UK (EX) de Goldmine (VG+), ou maintenir une hygrométrie stable autour de 35-50 % HR (pas de grenier ni de sous-sol).
+
+POUR ÉVITER TOUTE RÉPÉTITION D'UN ARTICLE À L'AUTRE :
+
+Choisis un angle différent des articles précédents en piochant librement dans des familles de sujets variées : manipulation et empreintes/rayures, environnement (humidité, écarts de température, soleil), organisation et classement de collection, entretien du matériel de lecture (cellule/diamant, optique laser, têtes/cabestan), préparation avant première écoute, contrôle à la réception/achat, ou préservation des éléments éditoriaux (livret, insert, obi, digipack, boîtier cristal).
+
+Appuie-toi sur les détails concrets des fiches produit de l'artiste (formats présents, nature des éditions, état ou particularités) plutôt que de réciter une liste d'astuces génériques.
+
+Explique brièvement le « pourquoi » (impact sur la durée de vie, la fiabilité de lecture ou la qualité d'écoute) pour apporter une vraie valeur ajoutée.
+
+Évite les tournures répétitives, les formules creuses et les introductions clichés.
+
+CONTRAINTES DE LA SECTION 5 :
+
+1 seul sujet traité en profondeur (4 à 6 phrases percutantes maximum).
+
+Adapte l'astuce au format exact de l'article (ou choisis un angle transversal s'il y a plusieurs formats).
+
+Aucune introduction cliché.
 
 ==================================================
 6. CONTRAINTES DE FORMATAGE MARKDOWN
