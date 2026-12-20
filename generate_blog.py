@@ -959,6 +959,7 @@ Aucune introduction cliché.
 
         except Exception as e:
             print(f"   ❌ Échec avec {model_name} ({e})")
+            time.sleep(3)
             continue
 
     raise RuntimeError("❌ Échec global : aucun modèle IA disponible n'a réussi à générer l'article.")
