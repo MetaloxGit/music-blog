@@ -897,23 +897,13 @@ Aucune introduction cliché.
     print(json.dumps(products_formatted, ensure_ascii=False, indent=2))
 
     candidate_models = [
-    # 1. Le maître incontesté en open-weights (70B) - Excellent en français et rédaction
-    "meta-llama/llama-3.3-70b-instruct:free",
-    
-    # 2. Mastodonte MoE NVIDIA (550B total) - Très haute capacité de structuration
-    "nvidia/nemotron-3-ultra-550b-a55b:free",
-    
-    # 3. Modèle géant 118B - Très performant sur le suivi d'instructions complexes
-    "poolside/laguna-s-2.1:free",
-    
-    # 4. Modèle NVIDIA 120B MoE - Rédaction longue et haute précision
-    "nvidia/nemotron-3-super-120b-a12b:free",
-    
-    # 5. Modèle Google Gemma 31B - Très fluide pour la génération de contenu
-    "google/gemma-4-31b-it:free",
-    
-    # 6. Modèle GLM haut de gamme - Excellent pour le texte structuré
-    "z-ai/glm-5.2:free"
+        "google/gemma-4-31b-it:free",
+        "google/gemma-4-26b-a4b-it:free",
+        "nvidia/nemotron-3.5-lightning:free",
+        "nvidia/nemotron-3.5-super-vl:free",
+        "particle-ai/particle-1:free",
+        "recursive/flint-v1.1:free",
+        "openrouter/free",  # Routeur automatique vers un modèle gratuit disponible
     ]
 
     headers = {
