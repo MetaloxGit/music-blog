@@ -1,0 +1,14 @@
+---
+layout: post
+title: "Doug Fowlkes Cristobal De Rosario Jose Lucchesi en vinyle ou CD collector - Astuce/Conseil de collectionneur"
+artist: "Doug Fowlkes Cristobal De Rosario Jose Lucchesi"
+---
+
+<img src="{{ site.baseurl }}/assets/images/posts/doug-fowlkes-cristobal-de-rosario-jose-lucchesi.webp" alt="Doug Fowlkes Cristobal De Rosario Jose Lucchesi - Selection King-Club : Boney Morony - Comme Des Etrangers (Ch. Aznavour) - Uno - New-Orleans (45T x 1) (Support d'occasion)" style="width: 60%; min-width: 280px; max-width: 500px; height: auto; display: block; margin: 0 auto 1.5rem auto;" />
+## Boney Morony – Comme Des Etrangers (45T)
+L'exemplaire proposé, issu d'un pressage France Barclay de 1962, affiche des notes VG tant pour la pochette que pour le disque, avec des rayures (scuffs) visibles sur la surface. En état VG, la pochette conserve ses couleurs d'origine mais présente des signes d'usure légers aux coins et sur les bords, typiques d'une époque où les EP étaient manipulés fréquemment. Le disque, bien que porteur de légères rayures, devrait offrir une lecture correcte avec des passages de surface discrets, sans saut majeur, ce qui en fait un exemplaire acceptable pour les amateurs de cette rareté originale. Le label Barclay et la mention [boitboi4] dans le run-out témoignent d'un pressage de l'époque, caractéristique du format 45T single/EP français des années 60, où la dynamique était souvent compressée au service de la diffusion radio. Les collectionneurs apprécieront l'authenticité de cette édition originale, mais devront rester attentif à l'usure du sillon lors de la première écoute, idéalement sur une platine bien réglée.
+
+**[-> Découvrir : Selection King-Club : Boney Morony - Comme Des Etrangers (Ch. Aznavour) - Uno - New-Orleans (45T x 1)](https://metaloxgit.github.io/music-records/item_3051853180.html){:target="_blank" rel="noopener"}**
+
+## Conservation d'un EP 45T VG
+Sur ce EP 45T Barclay 1962 en état VG, le grade choisi offre le meilleur compromis entre qualité d'écoute et prix accessible, les exemplaires Mint atteignant souvent des prix supérieurs de 25 % sans apport sonore proportionnel pour l'auditeur non averti. En référence Goldmine, il convient de retenir que « Good » ne rime pas avec « bon » : un grade Good sur une rareté originale implique généralement un bruit de fond marqué, des sillons usés qui altèrent la dynamique des aigus, et peut signaler une usure irréversible du vinyle. Pour préserver la lecture de cet exemplaire, il est recommandé de vérifier l'absence de rayures profondes avant la première lecture et d'utiliser une cellule adaptée aux pressages anciens, dont la géométrie du sillon peut différer des standards modernes. Cette approche permet d'apprécier le charme authentique du pressage français des années 60 sans compromettre l'intégrité de l'objet de collection.
