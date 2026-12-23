@@ -1,17 +1,16 @@
 import csv
+import hashlib
+import html
 import io
 import json
-import html
+import math
 import os
 import re
+import textwrap
 import time
 import urllib.error
 import urllib.request
 import zipfile
-import hashlib
-import math
-import os
-import textwrap
 from datetime import datetime
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -106,7 +105,6 @@ def _draw_radial_glow_bg(img, bg_col, edge_col):
             )
 
     img.paste(grad.resize((w, h), Image.Resampling.BILINEAR), (0, 0))
-
 
 
 def _draw_contrasted_bg(draw, width, height, kind, bg_col, primary_col, alert_col):
@@ -318,8 +316,6 @@ def _draw_concept_visual(draw, concept, bg_col, primary_col, alert_col):
         draw.ellipse([cx - 7, cy - 7, cx + 7, cy + 7], fill=alert_col)
 
 
-
-
 def generate_cover_image(artist, title, format_name, output_path):
     """
     Génère une pochette 500x500 WebP (< 20 Ko) avec fond contrasté,
@@ -398,11 +394,9 @@ def generate_cover_image(artist, title, format_name, output_path):
     draw.text((24 + 3, 74 + 3), artist_upper, fill=shadow_col, font=fonts["artist"], anchor="la")
     draw.text((24, 74), artist_upper, fill=primary_col, font=fonts["artist"], anchor="la")
 
-
     # 4. Encadré d'accroche réduit en hauteur pour donner plus de place aux 2 visuels
     box_x0, box_y0, box_x1, box_y1 = 148, 232, 472, 348
     panel_col = tuple(min(255, c + 14) for c in bg_col)
-    # Ombre nette sous l'encadré principal
     draw.rounded_rectangle([box_x0 + 6, box_y0 + 6, box_x1 + 6, box_y1 + 6], radius=8, fill=shadow_col)
     draw.rounded_rectangle([box_x0, box_y0, box_x1, box_y1], radius=8, fill=panel_col, outline=primary_col, width=2)
     draw.rectangle([box_x0, box_y0 + 8, box_x0 + 8, box_y1 - 8], fill=alert_col)
@@ -420,7 +414,6 @@ def generate_cover_image(artist, title, format_name, output_path):
         "TOUS LES REPÈRES  →",
     ]
     cta_label = ctas[b3 % len(ctas)]
-    # Ombre nette sous le bouton CTA
     draw.rounded_rectangle([165 + 5, 424 + 5, 476 + 5, 468 + 5], radius=6, fill=shadow_col)
     draw.rounded_rectangle([165, 424, 476, 468], radius=6, fill=primary_col)
     draw.text((320, 446), cta_label, fill=bg_col, font=fonts["cta"], anchor="mm")
@@ -431,15 +424,6 @@ def generate_cover_image(artist, title, format_name, output_path):
     while os.path.getsize(output_path) > 19 * 1024 and quality > 15:
         quality -= 5
         img.save(output_path, "WEBP", quality=quality, method=6)
-
-
-
-
-
-
-
-        
-
 
 
 def slugify(text):
@@ -556,7 +540,6 @@ def parse_item(content, filename=""):
             clean_h1 = re.sub(r"<[^>]+>", "", h1_match.group(1)).strip()
             item["h1"] = clean_h1
 
-        # 📍 EXTRACTION DU BLOC DIV.DESC (État + Texte)
         desc_match = re.search(
             r'<div\s+class=["\']desc["\'][^>]*>(.*?)</div>',
             content,
@@ -564,7 +547,6 @@ def parse_item(content, filename=""):
         )
         if desc_match:
             raw_desc = desc_match.group(1)
-            # Nettoyage des balises HTML et entités
             clean_desc = re.sub(r"<br\s*/?>", " ", raw_desc)
             clean_desc = clean_desc.replace("&nbsp;", " ")
             clean_desc = re.sub(r"<[^>]+>", " ", clean_desc)
@@ -748,22 +730,19 @@ def generate_article_with_ai(artist, products):
     api_key = os.environ.get("OPENROUTER_API_KEY")
 
     if not api_key:
-        # Stop immédiat si la clé API est absente
         raise RuntimeError("❌ Clé OPENROUTER_API_KEY manquante dans les secrets GitHub.")
 
-    # Formatage propre des données pour l'IA
     products_formatted = [
         {
             "titre": p.get("title"),
             "format": p.get("format"),
             "prix": p.get("price"),
             "url": p.get("url"),
-            "description_fournie": p.get("description", "")
+            "description_fournie": p.get("description", ""),
         }
         for p in products[:10]
     ]
 
-    # --- NETTOYAGE DES CARACTÈRES HTML ---
     artist = html.unescape(artist)
 
     for p in products_formatted:
@@ -828,69 +807,53 @@ Les données JSON ci-dessus sont ta seule source de vérité pour le matériel. 
 5. SECTION CONSEILS (CONSERVATION / ENTRETIEN)
 ==================================================
 
-Ajoute une section H2 (##) en fin d'article contenant UN SEUL conseil pratique d'expert, très concret et directement exploitable, lié au(x) support(s) physique(s) présents dans le JSON (vinyle, CD, cassette audio).
+Ajoute une section H2 (`##`) en fin d'article contenant UN SEUL conseil pratique d'expert, très concret et directement exploitable, lié au(x) support(s) physique(s) présents dans le JSON (vinyle, CD, cassette audio).
 
 RÈGLE D'OR : Ne récite jamais de banalités ("rangez vos vinyles à la verticale", "évitez le soleil"). Pioche UN angle technique précis et explique brièvement le « pourquoi » physique ou sonore.
 
 PRIORITÉ AUX DÉCLENCHEURS DU JSON (si présents dans la fiche produit) :
-
-Grade VG ou G : rappelle que le VG est souvent le meilleur rapport écoute/prix (~25 % du prix NM) et qu'en Goldmine « Good n'est pas bon » (bruit de fond marqué, réservé aux raretés).
-
-Édition japonaise / OBI / insert / digipak : souligne la valeur de ces éléments éditoriaux et la fragilité des boîtiers carton digipak face aux boîtiers cristal (jewel case) remplaçables.
-
-CD d'avant 1994 ou pressage PDO (1988-1993) : évoque l'absence de code IFPI (système apparu en ~1994) ou la vérification du disc rot/bronzing (extraction FLAC préventive si les dernières pistes brunissent).
-
-Vinyle 12" en 45 tours : rappelle de vérifier la vitesse si le son paraît altéré.
-
-Cassette Type II/IV ou années 1975-1990 : cible l'égalisation 70 µs (vs 120 µs) ou le syndrome de bande collante (Sticky-Shed Syndrome : arrêter immédiatement en cas de grincement ou dépôt brunâtre).
+- Grade VG ou G : rappelle que le VG est souvent le meilleur rapport écoute/prix (~25 % du prix NM) et qu'en Goldmine « Good n'est pas bon » (bruit de fond marqué, réservé aux raretés).
+- Édition japonaise / OBI / insert / digipak : souligne la valeur de ces éléments éditoriaux et la fragilité des boîtiers carton digipak face aux boîtiers cristal (jewel case) remplaçables.
+- CD d'avant 1994 ou pressage PDO (1988-1993) : évoque l'absence de code IFPI (système apparu en ~1994) ou la vérification du disc rot/bronzing (extraction FLAC préventive si les dernières pistes brunissent).
+- Vinyle 12" en 45 tours : rappelle de vérifier la vitesse si le son paraît altéré.
+- Cassette Type II/IV ou années 1975-1990 : cible l'égalisation 70 µs (vs 120 µs) ou le syndrome de bande collante (Sticky-Shed Syndrome : arrêter immédiatement en cas de grincement ou dépôt brunâtre).
 
 SINON, PIOCHE UN SEUL ANGLE TECHNIQUE PARMI CETTE BANQUE :
-
-[Vinyle - Cire morte / Authentification] : lire les matrices du runout à la lumière rasante + zoom smartphone (sans flash) pour distinguer 1/I et 0/O, ou repérer les gravures d'ingénieurs (RVG, STERLING, BG, KP).
-
-[Vinyle - Pochettes] : bannir les pochettes extérieures en PVC souple dont le dégazage (outgassing) crée un voile laiteux irréversible sur le vinyle.
-
-[Vinyle - Nettoyage] : brosse carbone avant lecture ; si lavage humide (eau distillée + 1 goutte de liquide vaisselle neutre), séchage complet à l'air libre avant remise sous pochette pour éviter les micro-moisissures.
-
-[Vinyle - Expédition] : toujours sortir le disque de sa pochette cartonnée avant envoi avec plaques de calage pour éviter les tranches fendues (seam splits).
-
-[CD - Anatomie optique] : la couche de données est juste sous l'étiquette (pas sous la face brillante). Essuyer droit du centre vers le bord (jamais en cercles, jamais d'acétone) et vérifier les micro-trous (pinholes) face à la lumière.
-
-[CD - Mastering / Boîtiers] : se méfier de la Loudness War sur les remasters des années 2000 et retirer immédiatement les vieux carrés de mousse des anciens coffrets multi-CD (ils collent aux disques).
-
-[CD - Codes SID / IFPI] : distinguer le code mastering (L..., usine du glass master) du code moulé (sans L, presse d'injection) pour repérer les repressages sous licence.
-
-[Cassette - Patin en feutre] : contrôler la présence du pressure pad sous la fenêtre ; absent, il fait perdre les aigus mais se remplace facilement à la pince brucelle.
-
-[Cassette - Moisissure] : inspecter la tranche de la bobine et l'amorce ; une bande moisie doit être mise en quarantaine (ne jamais la lire dans une platine saine pour ne pas contaminer les têtes et le cabestan).
-
-[Multi-formats / Chine & Stockage] : se fier à l'historique des ventes réalisées (et non aux prix affichés), distinguer les grades UK (EX) de Goldmine (VG+), ou maintenir une hygrométrie stable autour de 35-50 % HR (pas de grenier ni de sous-sol).
+- [Vinyle - Cire morte / Authentification] : lire les matrices du runout à la lumière rasante + zoom smartphone (sans flash) pour distinguer 1/I et 0/O, ou repérer les gravures d'ingénieurs (RVG, STERLING, BG, KP).
+- [Vinyle - Pochettes] : bannir les pochettes extérieures en PVC souple dont le dégazage (outgassing) crée un voile laiteux irréversible sur le vinyle.
+- [Vinyle - Nettoyage] : brosse carbone avant lecture ; si lavage humide (eau distillée + 1 goutte de liquide vaisselle neutre), séchage complet à l'air libre avant remise sous pochette pour éviter les micro-moisissures.
+- [Vinyle - Expédition] : toujours sortir le disque de sa pochette cartonnée avant envoi avec plaques de calage pour éviter les tranches fendues (seam splits).
+- [CD - Anatomie optique] : la couche de données est juste sous l'étiquette (pas sous la face brillante). Essuyer droit du centre vers le bord (jamais en cercles, jamais d'acétone) et vérifier les micro-trous (pinholes) face à la lumière.
+- [CD - Mastering / Boîtiers] : se méfier de la Loudness War sur les remasters des années 2000 et retirer immédiatement les vieux carrés de mousse des anciens coffrets multi-CD (ils collent aux disques).
+- [CD - Codes SID / IFPI] : distinguer le code mastering (L..., usine du glass master) du code moulé (sans L, presse d'injection) pour repérer les repressages sous licence.
+- [Cassette - Patin en feutre] : contrôler la présence du pressure pad sous la fenêtre ; absent, il fait perdre les aigus mais se remplace facilement à la pince brucelle.
+- [Cassette - Moisissure] : inspecter la tranche de la bobine et l'amorce ; une bande moisie doit être mise en quarantaine (ne jamais la lire dans une platine saine pour ne pas contaminer les têtes et le cabestan).
+- [Multi-formats / Chine & Stockage] : se fier à l'historique des ventes réalisées (et non aux prix affichés), distinguer les grades UK (EX) de Goldmine (VG+), ou maintenir une hygrométrie stable autour de 35-50 % HR (pas de grenier ni de sous-sol).
 
 POUR ÉVITER TOUTE RÉPÉTITION D'UN ARTICLE À L'AUTRE :
-
-Choisis un angle différent des articles précédents en piochant librement dans des familles de sujets variées : manipulation et empreintes/rayures, environnement (humidité, écarts de température, soleil), organisation et classement de collection, entretien du matériel de lecture (cellule/diamant, optique laser, têtes/cabestan), préparation avant première écoute, contrôle à la réception/achat, ou préservation des éléments éditoriaux (livret, insert, obi, digipack, boîtier cristal).
-
-Appuie-toi sur les détails concrets des fiches produit de l'artiste (formats présents, nature des éditions, état ou particularités) plutôt que de réciter une liste d'astuces génériques.
-
-Explique brièvement le « pourquoi » (impact sur la durée de vie, la fiabilité de lecture ou la qualité d'écoute) pour apporter une vraie valeur ajoutée.
-
-Évite les tournures répétitives, les formules creuses et les introductions clichés.
+- Choisis un angle différent des articles précédents en piochant librement dans des familles de sujets variées : manipulation et empreintes/rayures, environnement (humidité, écarts de température, soleil), organisation et classement de collection, entretien du matériel de lecture (cellule/diamant, optique laser, têtes/cabestan), préparation avant première écoute, contrôle à la réception/achat, ou préservation des éléments éditoriaux (livret, insert, obi, digipack, boîtier cristal).
+- Appuie-toi sur les détails concrets des fiches produit de l'artiste (formats présents, nature des éditions, état ou particularités) plutôt que de réciter une liste d'astuces génériques.
+- Explique brièvement le « pourquoi » (impact sur la durée de vie, la fiabilité de lecture ou la qualité d'écoute) pour apporter une vraie valeur ajoutée.
+- Évite les tournures répétitives, les formules creuses et les introductions clichés.
 
 CONTRAINTES DE LA SECTION 5 :
-
-1 seul sujet traité en profondeur (4 à 6 phrases percutantes maximum).
-
-Adapte l'astuce au format exact de l'article (ou choisis un angle transversal s'il y a plusieurs formats).
-
-Aucune introduction cliché.
+- 1 seul sujet traité en profondeur (4 à 6 phrases percutantes maximum).
+- Adapte l'astuce au format exact de l'article (ou choisis un angle transversal s'il y a plusieurs formats).
+- Aucune introduction cliché.
 
 ==================================================
 6. CONTRAINTES DE FORMATAGE MARKDOWN
 ==================================================
 
-- AUCUN H1 (`#`) : Le titre principal est géré en amont. Ne génère aucun `#`.
-- AUCUN H3 (`###`) : Utilise uniquement des titres H2 (`##`).
-- Longueur des H2 : Tous les titres H2 doivent faire MOINS DE 75 CARACTÈRES.
+- TITRE PRINCIPAL (1ère ligne obligatoire) : Commence OBLIGATOIREMENT ta réponse par un titre accrocheur et unique précédé de `# ` (entre 50 et 70 caractères).
+  * Mets en avant ce qui rend le disque unique (anecdote, rareté, pressage, état ou piège à éviter) en variant l'angle à chaque article.
+  * Exemples d'angles :
+    - "Pourquoi ce 45T de {artist} mérite le détour"
+    - "{artist} : l'édition à ne pas rater en bac d'occasion"
+    - "Ce détail à vérifier sur {artist} avant d'acheter"
+    - "Pépites & pressages : zoom sur {artist}"
+  * N'invente aucune info absente du JSON (date, prix, matrice).
+- CORPS DE L'ARTICLE : AUCUN autre `#`, AUCUN `###`. Utilise uniquement des titres H2 (`##`) de MOINS DE 75 CARACTÈRES.
 - Format de réponse : Retourne UNIQUEMENT l'article final en Markdown brut, sans bloc de code (pas de ```markdown), sans commentaire ni note introductive.
 """
 
@@ -925,7 +888,7 @@ Aucune introduction cliché.
                 {"role": "user", "content": prompt},
             ],
             "model": model_name,
-            "temperature": 0.2,  # Température très basse = réponse stricte, factuelle et sans invention
+            "temperature": 0.2,
         }).encode("utf-8")
 
         req = urllib.request.Request(url, data=payload, headers=headers, method="POST")
@@ -946,13 +909,13 @@ Aucune introduction cliché.
                     real_url = p.get("url", "")
                     content = content.replace(placeholder, real_url)
 
-                # Sécurité au cas où l'IA aurait écrit "URL_EXACTE"
                 if products_formatted:
                     content = content.replace("URL_EXACTE", products_formatted[0].get("url", ""))
 
                 # 3. Contrôle de validité de la réponse
                 if "User Safety" in content or len(content) < 100:
                     print(f"   ⚠️ Le modèle {model_name} a renvoyé un message de sécurité ou un texte trop court.")
+                    time.sleep(3)
                     continue
 
                 print(f"   ✅ Succès avec le modèle : {model_name} !")
@@ -964,6 +927,7 @@ Aucune introduction cliché.
             continue
 
     raise RuntimeError("❌ Échec global : aucun modèle IA disponible n'a réussi à générer l'article.")
+
 
 def main():
     products = load_products_from_repo()
@@ -997,12 +961,24 @@ def main():
     )
     content = generate_article_with_ai(target_artist, target_products)
 
+    # Extraction du titre dynamique généré en 1ère ligne (# ...)
+    lines = content.strip().splitlines()
+    if lines and lines[0].startswith("# "):
+        post_title = lines[0][2:].strip().strip('"').strip("«» ")
+        content = "\n".join(lines[1:]).lstrip()
+    else:
+        post_title = f"{target_artist} : focus collectionneur et pressages"
+
+    # Sécurité YAML (échappement des guillemets doubles)
+    safe_yaml_title = html.unescape(post_title).replace('"', '\\"')
+    safe_yaml_artist = html.unescape(target_artist).replace('"', '\\"')
+
     Path(POSTS_DIR).mkdir(exist_ok=True)
 
     today_str = datetime.now().strftime("%Y-%m-%d")
     filename = f"{POSTS_DIR}/{today_str}-{slugify(target_artist)}.md"
 
-# --- GÉNÉRATION DE L'IMAGE ET ÉCRITURE DE L'ARTICLE ---
+    # --- GÉNÉRATION DE L'IMAGE ET ÉCRITURE DE L'ARTICLE ---
     slug_artist = slugify(target_artist)
     image_filename = f"{slug_artist}.webp"
     image_rel_path = f"assets/images/posts/{image_filename}"
@@ -1012,7 +988,6 @@ def main():
     first_title = first_p.get("title", "")
     first_format = first_p.get("format", "Occasion")
 
-    # Formats de tous les disques de l'artiste pour détecter le support dominant
     formats_list = [
         p.get("format", "") for p in target_products if isinstance(p, dict) and p.get("format")
     ]
@@ -1021,16 +996,15 @@ def main():
     # 1. Création de l'image WebP sur le disque
     generate_cover_image(target_artist, first_title, format_source, image_abs_path)
 
-
-    # 2. Lien Markdown vers l'image
-    image_alt = f"{target_artist} - {first_title} ({first_format})"
+    # 2. Lien Markdown vers l'image (alt échappé pour éviter de casser le HTML)
+    image_alt = html.escape(f"{target_artist} - {first_title} ({first_format})", quote=True)
     image_markdown = f'<img src="{{{{ site.baseurl }}}}/assets/images/posts/{image_filename}" alt="{image_alt}" style="width: 60%; min-width: 280px; max-width: 500px; height: auto; display: block; margin: 0 auto 1.5rem auto;" />\n'
 
     # 3. Assemblage du fichier Markdown final (Frontmatter + Image + Contenu AI)
     full_post = f"""---
 layout: post
-title: "{target_artist} en vinyle ou CD collector - Astuce/Conseil de collectionneur"
-artist: "{target_artist}"
+title: "{safe_yaml_title}"
+artist: "{safe_yaml_artist}"
 ---
 
 {image_markdown}{content}
@@ -1039,8 +1013,6 @@ artist: "{target_artist}"
     # 4. Enregistrement
     with open(filename, "w", encoding="utf-8") as f:
         f.write(full_post)
-
-
 
     history.add(target_artist)
     save_history(history)
