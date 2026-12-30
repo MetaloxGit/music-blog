@@ -42,9 +42,9 @@ def _load_fonts():
     if font_path:
         return {
             "badge": ImageFont.truetype(font_path, 13),
-            "artist": ImageFont.truetype(font_path, 28),
+            "artist": ImageFont.truetype(font_path, 38),
             "hook": ImageFont.truetype(font_path, 22),
-            "cta": ImageFont.truetype(font_path, 13),
+            "cta": ImageFont.truetype(font_path, 12),
         }
 
     default_font = ImageFont.load_default()
@@ -318,8 +318,9 @@ def _draw_concept_visual(draw, concept, bg_col, primary_col, alert_col):
 
 def generate_cover_image(artist, title, format_name, output_path):
     """
-    Génère une pochette 500x500 WebP (< 20 Ko) au style éditorial moderne :
-    hiérarchie typographique nette, visuel minimaliste, palette sobre et aucun bouton/flèche.
+    Génère une pochette 500x500 WebP (< 15 Ko) façon affiche éditoriale 2027 :
+    aplats colorés francs, grand visuel débordant du bord droit, typographie oversized,
+    forme d'onde minimaliste et aucun bouton/flèche cliquable.
     """
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
 
@@ -340,28 +341,26 @@ def generate_cover_image(artist, title, format_name, output_path):
     width, height = 500, 500
     h = hashlib.md5(f"{artist_clean}|{title}".encode("utf-8")).hexdigest()
 
-    # Palettes éditoriales sobres et contemporaines (fond mat, texte clair, 1 accent vif)
+    # Palettes "Poster 2027" : alternance de fonds clairs et profonds à fort contraste
+    # (bg_col, text_col, accent_col, muted_col, shape_col)
     palettes = [
-        ((18, 20, 26), (242, 240, 232), (255, 92, 58)),    # Anthracite / Crème / Terracotta
-        ((15, 23, 36), (238, 242, 247), (245, 196, 81)),   # Bleu nuit / Blanc cassé / Ocre doré
-        ((20, 28, 24), (238, 242, 235), (86, 214, 152)),   # Vert forêt / Ivoire / Menthe
-        ((30, 18, 26), (245, 238, 240), (255, 122, 148)),  # Prune mat / Rosé / Corail doux
-        ((24, 21, 18), (244, 238, 228), (74, 198, 224)),   # Espresso / Sable / Cyan mat
+        ((244, 240, 230), (16, 16, 20), (255, 76, 41), (105, 100, 92), (226, 220, 206)),    # Crème / Noir / Vermillon
+        ((16, 20, 32), (244, 246, 250), (245, 198, 66), (138, 150, 174), (28, 36, 56)),     # Bleu nuit / Blanc / Or
+        ((12, 46, 38), (238, 246, 240), (110, 238, 168), (132, 172, 154), (22, 66, 54)),    # Émeraude / Ivoire / Menthe
+        ((22, 18, 26), (248, 242, 244), (255, 92, 138), (160, 140, 150), (40, 30, 46)),     # Obsidienne / Rosé / Néon corail
+        ((232, 236, 244), (16, 26, 56), (42, 92, 255), (96, 110, 138), (210, 218, 234)),    # Glacier / Marine / Cobalt
+        ((38, 18, 16), (248, 240, 230), (255, 158, 66), (168, 138, 126), (58, 30, 26)),     # Terracotta sombre / Crème / Ambre
     ]
-    bg_col, text_col, accent_col = palettes[int(h[0:2], 16) % len(palettes)]
-    edge_col = tuple(min(255, int(c * 1.35) + 14) for c in bg_col)
-    muted_col = tuple(int(bg_col[i] * 0.55 + text_col[i] * 0.45) for i in range(3))
-    line_col = tuple(min(255, c + 24) for c in bg_col)
+    bg_col, text_col, accent_col, muted_col, shape_col = palettes[int(h[0:2], 16) % len(palettes)]
 
     img = Image.new("RGB", (width, height), bg_col)
-    _draw_radial_glow_bg(img, bg_col, edge_col)
     draw = ImageDraw.Draw(img)
     fonts = _load_fonts()
 
     concept = int(h[2:4], 16) % 6
     b2 = int(h[4:6], 16)
     b3 = int(h[6:8], 16)
-    symbol_kind = int(h[10:12], 16) % 6
+    visual_style = int(h[10:12], 16) % 3
 
     concept_hooks = {
         0: ("L'ŒIL DU CHINEUR", ["À vérifier", "Le détail clé", "Ce qu'on rate"]),
@@ -374,48 +373,72 @@ def generate_cover_image(artist, title, format_name, output_path):
     top_label, hooks_list = concept_hooks[concept]
     hook_text = hooks_list[b2 % len(hooks_list)]
 
-    # 1. Cadre éditorial fin (grille suisse minimaliste)
-    draw.rectangle([20, 20, width - 20, height - 20], outline=line_col, width=1)
-    draw.line([(20, 68), (width - 20, 68)], fill=line_col, width=1)
-    draw.line([(20, 428), (width - 20, 428)], fill=line_col, width=1)
+    # 1. Grand visuel géométrique qui déborde du bord droit (effet poster 2027)
+    cx, cy = 472, 245
+    if visual_style == 0:
+        # Vinyle géant croppé à droite avec sillons fins et macaron coloré
+        r = 195
+        draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=shape_col)
+        for ring in range(88, r - 12, 16):
+            draw.ellipse([cx - ring, cy - ring, cx + ring, cy + ring], outline=bg_col, width=2)
+        draw.ellipse([cx - 68, cy - 68, cx + 68, cy + 68], fill=accent_col)
+        draw.ellipse([cx - 12, cy - 12, cx + 12, cy + 12], fill=bg_col)
+    elif visual_style == 1:
+        # Ondes / arcs concentriques asymétriques
+        for idx, rad in enumerate([210, 166, 122, 78]):
+            col = accent_col if idx == 1 else shape_col
+            draw.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], outline=col, width=10 if idx == 1 else 6)
+        draw.ellipse([cx - 32, cy - 32, cx + 32, cy + 32], fill=accent_col)
+    else:
+        # Blocs diagonaux façon pochette électronique minimaliste
+        draw.polygon([(310, 0), (500, 0), (500, 500), (235, 500)], fill=shape_col)
+        draw.line([(310, 0), (235, 500)], fill=accent_col, width=8)
+        draw.ellipse([365, 165, 545, 345], outline=accent_col, width=6)
 
-    # 2. En-tête épuré : pastille de catégorie + support à droite
-    draw.ellipse([36, 40, 44, 48], fill=accent_col)
-    draw.text((54, 44), top_label, fill=text_col, font=fonts["badge"], anchor="lm")
-    draw.text((width - 36, 44), short_fmt, fill=muted_col, font=fonts["badge"], anchor="rm")
+    # 2. En-tête minimaliste (filet fin + tag)
+    draw.ellipse([32, 32, 42, 42], fill=accent_col)
+    draw.text((52, 37), top_label, fill=text_col, font=fonts["badge"], anchor="lm")
+    draw.text((width - 32, 37), short_fmt, fill=muted_col, font=fonts["badge"], anchor="rm")
+    draw.line([(32, 62), (width - 32, 62)], fill=shape_col, width=2)
 
-    # 3. Un seul visuel fort et épuré à droite, mieux centré verticalement
-    _draw_bold_symbol(draw, 362, 232, 78, symbol_kind, bg_col, text_col, accent_col)
-
-    # 4. Bloc typographique principal à gauche (centré verticalement, sans double point)
+    # 3. Nom de l'artiste oversized (jusqu'à 3 lignes propres, sans double point)
     artist_upper = artist_clean.upper()
-    artist_lines = textwrap.wrap(artist_upper, width=14)[:2]
-    if len(artist_upper) > 28:
-        artist_lines[1] = artist_lines[1][:13].rstrip(" .") + "…"
+    artist_lines = textwrap.wrap(artist_upper, width=12)[:3]
+    if len(artist_upper) > 36 and artist_lines:
+        artist_lines[-1] = artist_lines[-1][:11].rstrip(" .") + "…"
 
-    ay = 192 if len(artist_lines) == 1 else 172
+    total_h = len(artist_lines) * 44
+    ay = max(108, 225 - total_h // 2)
     for line in artist_lines:
-        draw.text((36, ay), line, fill=text_col, font=fonts["artist"], anchor="la")
-        ay += 36
+        draw.text((32, ay), line, fill=text_col, font=fonts["artist"], anchor="la")
+        ay += 44
 
-    # Ligne d'accent courte + accroche éditoriale
-    hook_y = ay + 18
-    draw.rectangle([36, hook_y, 76, hook_y + 4], fill=accent_col)
-    draw.text((36, hook_y + 18), hook_text, fill=muted_col, font=fonts["hook"], anchor="la")
+    # 4. Bandeau d'accroche contrasté (pas un bouton, pas de flèche)
+    pill_y = ay + 20
+    draw.rectangle([32, pill_y, 36 + 6, pill_y + 28], fill=accent_col)
+    draw.text((50, pill_y + 14), hook_text, fill=text_col, font=fonts["hook"], anchor="lm")
 
-    # 5. Pied de carte informatif (AUCUN bouton, AUCUNE flèche)
+    # 5. Forme d'onde décorative ultra-légère en bas + signature sobre
+    wave_y = 418
+    for i in range(28):
+        wx = 32 + i * 16
+        seed_val = int(h[(i * 2) % 30 : (i * 2) % 30 + 2], 16)
+        bar_h = 8 + (seed_val % 28)
+        col = accent_col if (i == (b3 % 20) + 4) else muted_col
+        draw.rectangle([wx, wave_y - bar_h, wx + 4, wave_y], fill=col)
+
     footers = [
         f"FICHE {short_fmt}  •  ARCHIVE D'OCCASION",
         f"REPÈRES DE COLLECTION  •  {short_fmt}",
         f"NOTE DE DISQUAIRE  •  {short_fmt}",
     ]
     footer_label = footers[b3 % len(footers)]
-    draw.text((width // 2, 454), footer_label, fill=muted_col, font=fonts["cta"], anchor="mm")
+    draw.text((32, 454), footer_label, fill=muted_col, font=fonts["cta"], anchor="lm")
 
-    # Sauvegarde WebP sous 20 Ko
-    quality = 55
+    # Sauvegarde WebP sous 15 Ko (les aplats nets se compressent extrêmement bien)
+    quality = 60
     img.save(output_path, "WEBP", quality=quality, method=6)
-    while os.path.getsize(output_path) > 19 * 1024 and quality > 20:
+    while os.path.getsize(output_path) > 15 * 1024 and quality > 20:
         quality -= 5
         img.save(output_path, "WEBP", quality=quality, method=6)
 
