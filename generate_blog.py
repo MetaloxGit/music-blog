@@ -384,21 +384,21 @@ def generate_cover_image(artist, title, format_name, output_path):
     draw.text((54, 44), top_label, fill=text_col, font=fonts["badge"], anchor="lm")
     draw.text((width - 36, 44), short_fmt, fill=muted_col, font=fonts["badge"], anchor="rm")
 
-    # 3. Un seul visuel fort et épuré dans la moitié haute droite
-    _draw_bold_symbol(draw, 358, 178, 78, symbol_kind, bg_col, text_col, accent_col)
+    # 3. Un seul visuel fort et épuré à droite, mieux centré verticalement
+    _draw_bold_symbol(draw, 362, 232, 78, symbol_kind, bg_col, text_col, accent_col)
 
-    # 4. Bloc typographique principal à gauche/bas (nom sur 2 lignes max, sans coupe brutale)
+    # 4. Bloc typographique principal à gauche (centré verticalement, sans double point)
     artist_upper = artist_clean.upper()
     artist_lines = textwrap.wrap(artist_upper, width=14)[:2]
     if len(artist_upper) > 28:
-        artist_lines[1] = artist_lines[1][:13].rstrip() + "…"
+        artist_lines[1] = artist_lines[1][:13].rstrip(" .") + "…"
 
-    ay = 148 if len(artist_lines) == 1 else 132
+    ay = 192 if len(artist_lines) == 1 else 172
     for line in artist_lines:
         draw.text((36, ay), line, fill=text_col, font=fonts["artist"], anchor="la")
-        ay += 34
+        ay += 36
 
-    # Ligne d'accent courte + accroche éditoriale (sans grosse boîte)
+    # Ligne d'accent courte + accroche éditoriale
     hook_y = ay + 18
     draw.rectangle([36, hook_y, 76, hook_y + 4], fill=accent_col)
     draw.text((36, hook_y + 18), hook_text, fill=muted_col, font=fonts["hook"], anchor="la")
