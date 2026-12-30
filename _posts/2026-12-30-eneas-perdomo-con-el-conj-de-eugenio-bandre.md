@@ -1,6 +1,6 @@
 ---
 layout: post
-title: "Eneas Perdomo Con El Conj. De Eugenio Bandre pressingVenezuela LP"
+title: "Eneas Perdomo Con El Conj. De Eugenio Bandre pressing Venezuela LP"
 artist: "Eneas Perdomo Con El Conj. De Eugenio Bandre"
 ---
 
