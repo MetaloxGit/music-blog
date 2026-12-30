@@ -969,9 +969,12 @@ def main():
     else:
         post_title = f"{target_artist} : focus collectionneur et pressages"
 
-    # Sécurité YAML (échappement des guillemets doubles)
-    safe_yaml_title = html.unescape(post_title).replace('"', '\\"')
-    safe_yaml_artist = html.unescape(target_artist).replace('"', '\\"')
+    # Sécurité YAML (nettoyage des antislashs avant d'échapper les guillemets doubles)
+    clean_title = html.unescape(post_title).replace('\\"', '"').replace("\\", "")
+    clean_artist = html.unescape(target_artist).replace('\\"', '"').replace("\\", "")
+    safe_yaml_title = clean_title.replace('"', '\\"')
+    safe_yaml_artist = clean_artist.replace('"', '\\"')
+
 
     Path(POSTS_DIR).mkdir(exist_ok=True)
 
