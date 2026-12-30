@@ -41,10 +41,10 @@ def _load_fonts():
 
     if font_path:
         return {
-            "badge": ImageFont.truetype(font_path, 14),
-            "artist": ImageFont.truetype(font_path, 22),
-            "hook": ImageFont.truetype(font_path, 23),
-            "cta": ImageFont.truetype(font_path, 15),
+            "badge": ImageFont.truetype(font_path, 13),
+            "artist": ImageFont.truetype(font_path, 28),
+            "hook": ImageFont.truetype(font_path, 22),
+            "cta": ImageFont.truetype(font_path, 13),
         }
 
     default_font = ImageFont.load_default()
@@ -318,9 +318,8 @@ def _draw_concept_visual(draw, concept, bg_col, primary_col, alert_col):
 
 def generate_cover_image(artist, title, format_name, output_path):
     """
-    Génère une pochette 500x500 WebP (< 20 Ko) avec fond contrasté,
-    grand symbole musical + visuel de concept 100 % graphique, 3 couleurs max
-    et coin bas gauche libre.
+    Génère une pochette 500x500 WebP (< 20 Ko) au style éditorial moderne :
+    hiérarchie typographique nette, visuel minimaliste, palette sobre et aucun bouton/flèche.
     """
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
 
@@ -334,24 +333,25 @@ def generate_cover_image(artist, title, format_name, output_path):
     if "cd" in raw_fmt:
         short_fmt = "CD"
     elif "cassette" in raw_fmt or "k7" in raw_fmt:
-        short_fmt = "K7"
+        short_fmt = "CASSETTE"
     else:
         short_fmt = "VINYLE"
 
     width, height = 500, 500
     h = hashlib.md5(f"{artist_clean}|{title}".encode("utf-8")).hexdigest()
 
-    # 3 couleurs max par image : fond sombre + couleur principale + couleur d'accent
+    # Palettes éditoriales sobres et contemporaines (fond mat, texte clair, 1 accent vif)
     palettes = [
-        ((14, 16, 22), (255, 204, 0), (255, 59, 92)),    # Sombre / Jaune / Rouge corail
-        ((16, 14, 26), (0, 229, 255), (255, 185, 0)),   # Sombre / Cyan / Jaune
-        ((14, 22, 19), (72, 245, 150), (255, 92, 53)),  # Sombre / Vert / Orange
-        ((24, 14, 16), (255, 92, 64), (255, 220, 80)),  # Sombre / Orange vif / Jaune clair
+        ((18, 20, 26), (242, 240, 232), (255, 92, 58)),    # Anthracite / Crème / Terracotta
+        ((15, 23, 36), (238, 242, 247), (245, 196, 81)),   # Bleu nuit / Blanc cassé / Ocre doré
+        ((20, 28, 24), (238, 242, 235), (86, 214, 152)),   # Vert forêt / Ivoire / Menthe
+        ((30, 18, 26), (245, 238, 240), (255, 122, 148)),  # Prune mat / Rosé / Corail doux
+        ((24, 21, 18), (244, 238, 228), (74, 198, 224)),   # Espresso / Sable / Cyan mat
     ]
-    bg_col, primary_col, alert_col = palettes[int(h[0:2], 16) % len(palettes)]
-    bg_col = _pick_varied_dark_bg(h[12:14], primary_col, alert_col)
-    edge_col = tuple(min(255, int(c * 1.65) + 35) for c in bg_col)
-    shadow_col = tuple(max(0, c - 10) for c in bg_col)
+    bg_col, text_col, accent_col = palettes[int(h[0:2], 16) % len(palettes)]
+    edge_col = tuple(min(255, int(c * 1.35) + 14) for c in bg_col)
+    muted_col = tuple(int(bg_col[i] * 0.55 + text_col[i] * 0.45) for i in range(3))
+    line_col = tuple(min(255, c + 24) for c in bg_col)
 
     img = Image.new("RGB", (width, height), bg_col)
     _draw_radial_glow_bg(img, bg_col, edge_col)
@@ -361,67 +361,61 @@ def generate_cover_image(artist, title, format_name, output_path):
     concept = int(h[2:4], 16) % 6
     b2 = int(h[4:6], 16)
     b3 = int(h[6:8], 16)
-    bg_kind = int(h[8:10], 16) % 5
     symbol_kind = int(h[10:12], 16) % 6
 
     concept_hooks = {
-        0: ("L'ŒIL DU CHINEUR", ["À VÉRIFIER", "LE DÉTAIL CLÉ", "CE QU'ON RATE"]),
-        1: (f"PRESSAGE {short_fmt}", ["BONNE PIOCHE ?", "PIÈGE CLASSIQUE", "VRAI OU DOUTE ?"]),
-        2: ("AVANT / APRÈS", ["2 ÉDITIONS", "AVANT / APRÈS", "LE GRAND ÉCART"]),
-        3: (f"DUEL {short_fmt}", ["LEQUEL CHOISIR ?", "MATCH SERRÉ", "QUI GAGNE ?"]),
-        4: ("IDÉE REÇUE", ["PAS SI SIMPLE", "FAUX RÉFLEXE", "À NUANCER"]),
-        5: ("ZONE CIBLÉE", ["REGARDE ICI", "INDICE CLÉ", "À NE PAS MANQUER"]),
+        0: ("L'ŒIL DU CHINEUR", ["À vérifier", "Le détail clé", "Ce qu'on rate"]),
+        1: (f"PRESSAGE {short_fmt}", ["Bonne pioche ?", "Piège classique", "Vrai ou doute ?"]),
+        2: ("AVANT / APRÈS", ["2 éditions", "Le grand écart", "Comparer avant"]),
+        3: (f"DUEL {short_fmt}", ["Lequel choisir ?", "Match serré", "Deux versions"]),
+        4: ("IDÉE REÇUE", ["Pas si simple", "Faux réflexe", "À nuancer"]),
+        5: ("ZONE CIBLÉE", ["Regarde ici", "Indice clé", "À connaître"]),
     }
-
     top_label, hooks_list = concept_hooks[concept]
     hook_text = hooks_list[b2 % len(hooks_list)]
 
-    # 1. Fond contrasté en premier (z-order bas)
-    _draw_contrasted_bg(draw, width, height, bg_kind, bg_col, primary_col, alert_col)
+    # 1. Cadre éditorial fin (grille suisse minimaliste)
+    draw.rectangle([20, 20, width - 20, height - 20], outline=line_col, width=1)
+    draw.line([(20, 68), (width - 20, 68)], fill=line_col, width=1)
+    draw.line([(20, 428), (width - 20, 428)], fill=line_col, width=1)
 
-    # 2. Visuel du concept (100 % graphique) + grand symbole musical en haut à droite
-    _draw_concept_visual(draw, concept, bg_col, primary_col, alert_col)
-    _draw_bold_symbol(draw, 385, 118, 70, symbol_kind, bg_col, primary_col, alert_col)
+    # 2. En-tête épuré : pastille de catégorie + support à droite
+    draw.ellipse([36, 40, 44, 48], fill=accent_col)
+    draw.text((54, 44), top_label, fill=text_col, font=fonts["badge"], anchor="lm")
+    draw.text((width - 36, 44), short_fmt, fill=muted_col, font=fonts["badge"], anchor="rm")
 
-    # 3. Badge catégorie et nom de l'artiste avec ombre décalée nette
-    draw.rounded_rectangle([24 + 4, 22 + 4, 235 + 4, 56 + 4], radius=5, fill=shadow_col)
-    draw.rounded_rectangle([24, 22, 235, 56], radius=5, fill=alert_col)
-    draw.text((129, 39), top_label, fill=bg_col, font=fonts["badge"], anchor="mm")
+    # 3. Un seul visuel fort et épuré dans la moitié haute droite
+    _draw_bold_symbol(draw, 358, 178, 78, symbol_kind, bg_col, text_col, accent_col)
 
+    # 4. Bloc typographique principal à gauche/bas (nom sur 2 lignes max, sans coupe brutale)
     artist_upper = artist_clean.upper()
-    if len(artist_upper) > 16:
-        artist_upper = artist_upper[:14] + "…"
-    draw.text((24 + 3, 74 + 3), artist_upper, fill=shadow_col, font=fonts["artist"], anchor="la")
-    draw.text((24, 74), artist_upper, fill=primary_col, font=fonts["artist"], anchor="la")
+    artist_lines = textwrap.wrap(artist_upper, width=14)[:2]
+    if len(artist_upper) > 28:
+        artist_lines[1] = artist_lines[1][:13].rstrip() + "…"
 
-    # 4. Encadré d'accroche réduit en hauteur pour donner plus de place aux 2 visuels
-    box_x0, box_y0, box_x1, box_y1 = 148, 232, 472, 348
-    panel_col = tuple(min(255, c + 14) for c in bg_col)
-    draw.rounded_rectangle([box_x0 + 6, box_y0 + 6, box_x1 + 6, box_y1 + 6], radius=8, fill=shadow_col)
-    draw.rounded_rectangle([box_x0, box_y0, box_x1, box_y1], radius=8, fill=panel_col, outline=primary_col, width=2)
-    draw.rectangle([box_x0, box_y0 + 8, box_x0 + 8, box_y1 - 8], fill=alert_col)
+    ay = 148 if len(artist_lines) == 1 else 132
+    for line in artist_lines:
+        draw.text((36, ay), line, fill=text_col, font=fonts["artist"], anchor="la")
+        ay += 34
 
-    wrapped_hook = textwrap.wrap(hook_text, width=16)[:2]
-    line_y = box_y0 + 22 if len(wrapped_hook) == 2 else box_y0 + 44
-    for line in wrapped_hook:
-        draw.text(((box_x0 + box_x1) // 2 + 4, line_y), line, fill=primary_col, font=fonts["hook"], anchor="mt")
-        line_y += 34
+    # Ligne d'accent courte + accroche éditoriale (sans grosse boîte)
+    hook_y = ay + 18
+    draw.rectangle([36, hook_y, 76, hook_y + 4], fill=accent_col)
+    draw.text((36, hook_y + 18), hook_text, fill=muted_col, font=fonts["hook"], anchor="la")
 
-    # 5. Bandeau bas incitatif à droite (coin bas gauche x: 0..155, y: 350..500 reste libre)
-    ctas = [
-        "VOIR L'ANALYSE  →",
-        "LIRE LE GUIDE  →",
-        "TOUS LES REPÈRES  →",
+    # 5. Pied de carte informatif (AUCUN bouton, AUCUNE flèche)
+    footers = [
+        f"FICHE {short_fmt}  •  ARCHIVE D'OCCASION",
+        f"REPÈRES DE COLLECTION  •  {short_fmt}",
+        f"NOTE DE DISQUAIRE  •  {short_fmt}",
     ]
-    cta_label = ctas[b3 % len(ctas)]
-    draw.rounded_rectangle([165 + 5, 424 + 5, 476 + 5, 468 + 5], radius=6, fill=shadow_col)
-    draw.rounded_rectangle([165, 424, 476, 468], radius=6, fill=primary_col)
-    draw.text((320, 446), cta_label, fill=bg_col, font=fonts["cta"], anchor="mm")
+    footer_label = footers[b3 % len(footers)]
+    draw.text((width // 2, 454), footer_label, fill=muted_col, font=fonts["cta"], anchor="mm")
 
     # Sauvegarde WebP sous 20 Ko
-    quality = 45
+    quality = 55
     img.save(output_path, "WEBP", quality=quality, method=6)
-    while os.path.getsize(output_path) > 19 * 1024 and quality > 15:
+    while os.path.getsize(output_path) > 19 * 1024 and quality > 20:
         quality -= 5
         img.save(output_path, "WEBP", quality=quality, method=6)
 
@@ -974,7 +968,6 @@ def main():
     clean_artist = html.unescape(target_artist).replace('\\"', '"').replace("\\", "")
     safe_yaml_title = clean_title.replace('"', '\\"')
     safe_yaml_artist = clean_artist.replace('"', '\\"')
-
 
     Path(POSTS_DIR).mkdir(exist_ok=True)
 
