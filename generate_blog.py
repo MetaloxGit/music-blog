@@ -318,42 +318,32 @@ def _draw_concept_visual(draw, concept, bg_col, primary_col, alert_col):
 
 def generate_cover_image(artist, title, format_name, output_path):
     """
-    Génère une pochette 500x500 WebP (< 15 Ko) façon affiche éditoriale 2027 :
-    aplats colorés francs, grand visuel débordant du bord droit, typographie oversized,
-    forme d'onde minimaliste et aucun bouton/flèche cliquable.
+    Génère une pochette 500x500 WebP (< 15 Ko) façon affiche éditoriale moderne :
+    aucune mention de format (vinyle/CD/K7), fond non uni avec dégradé et relief,
+    effet de mouvement et typographie impactante.
     """
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
 
     artist_clean = html.unescape(artist or "Artiste Inconnu").strip()
-    if isinstance(format_name, (list, tuple, set)):
-        fmt_text = " ".join(str(x) for x in format_name if x)
-    else:
-        fmt_text = str(format_name or "")
-    raw_fmt = html.unescape(fmt_text).lower()
-
-    if "cd" in raw_fmt:
-        short_fmt = "CD"
-    elif "cassette" in raw_fmt or "k7" in raw_fmt:
-        short_fmt = "CASSETTE"
-    else:
-        short_fmt = "VINYLE"
 
     width, height = 500, 500
     h = hashlib.md5(f"{artist_clean}|{title}".encode("utf-8")).hexdigest()
 
-    # Palettes "Poster 2027" : alternance de fonds clairs et profonds à fort contraste
-    # (bg_col, text_col, accent_col, muted_col, shape_col)
+    # Palettes "Poster moderne" : alternance de fonds clairs et profonds à fort contraste
+    # (bg_col, bg_col_2, text_col, accent_col, muted_col, shape_col)
     palettes = [
-        ((244, 240, 230), (16, 16, 20), (255, 76, 41), (105, 100, 92), (226, 220, 206)),    # Crème / Noir / Vermillon
-        ((16, 20, 32), (244, 246, 250), (245, 198, 66), (138, 150, 174), (28, 36, 56)),     # Bleu nuit / Blanc / Or
-        ((12, 46, 38), (238, 246, 240), (110, 238, 168), (132, 172, 154), (22, 66, 54)),    # Émeraude / Ivoire / Menthe
-        ((22, 18, 26), (248, 242, 244), (255, 92, 138), (160, 140, 150), (40, 30, 46)),     # Obsidienne / Rosé / Néon corail
-        ((232, 236, 244), (16, 26, 56), (42, 92, 255), (96, 110, 138), (210, 218, 234)),    # Glacier / Marine / Cobalt
-        ((38, 18, 16), (248, 240, 230), (255, 158, 66), (168, 138, 126), (58, 30, 26)),     # Terracotta sombre / Crème / Ambre
+        ((244, 240, 230), (228, 220, 204), (16, 16, 20), (255, 76, 41), (105, 100, 92), (218, 210, 194)),    # Crème / Noir / Vermillon
+        ((16, 20, 32), (26, 36, 62), (244, 246, 250), (245, 198, 66), (138, 150, 174), (34, 44, 70)),        # Bleu nuit / Blanc / Or
+        ((12, 46, 38), (18, 68, 54), (238, 246, 240), (110, 238, 168), (132, 172, 154), (24, 80, 64)),       # Émeraude / Ivoire / Menthe
+        ((22, 18, 26), (48, 24, 46), (248, 242, 244), (255, 92, 138), (160, 140, 150), (54, 34, 58)),        # Obsidienne / Rosé / Néon corail
+        ((232, 236, 244), (206, 216, 236), (16, 26, 56), (42, 92, 255), (96, 110, 138), (196, 208, 230)),    # Glacier / Marine / Cobalt
+        ((38, 18, 16), (68, 28, 22), (248, 240, 230), (255, 158, 66), (168, 138, 126), (76, 38, 30)),        # Terracotta sombre / Crème / Ambre
     ]
-    bg_col, text_col, accent_col, muted_col, shape_col = palettes[int(h[0:2], 16) % len(palettes)]
+    bg_col, bg_col_2, text_col, accent_col, muted_col, shape_col = palettes[int(h[0:2], 16) % len(palettes)]
 
     img = Image.new("RGB", (width, height), bg_col)
+    # 1. Fond non uni : dégradé radial fluide (grille 100x100 mise à l'échelle)
+    _draw_radial_glow_bg(img, bg_col, bg_col_2)
     draw = ImageDraw.Draw(img)
     fonts = _load_fonts()
 
@@ -362,46 +352,55 @@ def generate_cover_image(artist, title, format_name, output_path):
     b3 = int(h[6:8], 16)
     visual_style = int(h[10:12], 16) % 3
 
+    # Libellés 100 % neutres (aucun mot "VINYLE", "CD" ou "CASSETTE")
     concept_hooks = {
         0: ("L'ŒIL DU CHINEUR", ["À vérifier", "Le détail clé", "Ce qu'on rate"]),
-        1: (f"PRESSAGE {short_fmt}", ["Bonne pioche ?", "Piège classique", "Vrai ou doute ?"]),
+        1: ("ÉDITION D'ÉPOQUE", ["Bonne pioche ?", "Piège classique", "Vrai ou doute ?"]),
         2: ("AVANT / APRÈS", ["2 éditions", "Le grand écart", "Comparer avant"]),
-        3: (f"DUEL {short_fmt}", ["Lequel choisir ?", "Match serré", "Deux versions"]),
+        3: ("DUEL D'ÉDITIONS", ["Lequel choisir ?", "Match serré", "Deux versions"]),
         4: ("IDÉE REÇUE", ["Pas si simple", "Faux réflexe", "À nuancer"]),
         5: ("ZONE CIBLÉE", ["Regarde ici", "Indice clé", "À connaître"]),
     }
     top_label, hooks_list = concept_hooks[concept]
     hook_text = hooks_list[b2 % len(hooks_list)]
 
-    # 1. Grand visuel géométrique qui déborde du bord droit (effet poster 2027)
+    # 2. Grand visuel géométrique avec relief et effet de mouvement à droite
     cx, cy = 472, 245
+    shadow_col = tuple(max(0, c - 18) for c in bg_col)
     if visual_style == 0:
-        # Vinyle géant croppé à droite avec sillons fins et macaron coloré
+        # Disque abstrait en relief + arcs de vitesse
         r = 195
+        draw.ellipse([cx - r - 6, cy - r + 8, cx + r - 6, cy + r + 8], fill=shadow_col)
         draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=shape_col)
         for ring in range(88, r - 12, 16):
             draw.ellipse([cx - ring, cy - ring, cx + ring, cy + ring], outline=bg_col, width=2)
+        for arc_r, start, end in [(r + 12, 140, 215), (r + 22, 155, 200)]:
+            draw.arc([cx - arc_r, cy - arc_r, cx + arc_r, cy + arc_r], start, end, fill=accent_col, width=3)
         draw.ellipse([cx - 68, cy - 68, cx + 68, cy + 68], fill=accent_col)
         draw.ellipse([cx - 12, cy - 12, cx + 12, cy + 12], fill=bg_col)
     elif visual_style == 1:
-        # Ondes / arcs concentriques asymétriques
-        for idx, rad in enumerate([210, 166, 122, 78]):
+        # Ondes concentriques dynamiques avec double contour
+        for idx, rad in enumerate([214, 170, 126, 82]):
             col = accent_col if idx == 1 else shape_col
-            draw.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], outline=col, width=10 if idx == 1 else 6)
+            w_line = 10 if idx == 1 else 6
+            draw.ellipse([cx - rad - 4, cy - rad + 5, cx + rad - 4, cy + rad + 5], outline=shadow_col, width=w_line)
+            draw.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], outline=col, width=w_line)
+        draw.arc([cx - 232, cy - 232, cx + 232, cy + 232], 145, 215, fill=accent_col, width=3)
         draw.ellipse([cx - 32, cy - 32, cx + 32, cy + 32], fill=accent_col)
     else:
-        # Blocs diagonaux façon pochette électronique minimaliste
+        # Panneaux diagonaux en relief + lignes cinétiques
+        draw.polygon([(304, 0), (500, 0), (500, 500), (229, 500)], fill=shadow_col)
         draw.polygon([(310, 0), (500, 0), (500, 500), (235, 500)], fill=shape_col)
         draw.line([(310, 0), (235, 500)], fill=accent_col, width=8)
+        draw.line([(294, 0), (219, 500)], fill=accent_col, width=2)
         draw.ellipse([365, 165, 545, 345], outline=accent_col, width=6)
 
-    # 2. En-tête minimaliste (filet fin + tag)
+    # 3. En-tête minimaliste épuré (plus rien en haut à droite)
     draw.ellipse([32, 32, 42, 42], fill=accent_col)
     draw.text((52, 37), top_label, fill=text_col, font=fonts["badge"], anchor="lm")
-    draw.text((width - 32, 37), short_fmt, fill=muted_col, font=fonts["badge"], anchor="rm")
     draw.line([(32, 62), (width - 32, 62)], fill=shape_col, width=2)
 
-    # 3. Nom de l'artiste oversized (jusqu'à 3 lignes propres, sans double point)
+    # 4. Nom de l'artiste oversized (jusqu'à 3 lignes propres, sans double point)
     artist_upper = artist_clean.upper()
     artist_lines = textwrap.wrap(artist_upper, width=12)[:3]
     if len(artist_upper) > 36 and artist_lines:
@@ -410,15 +409,16 @@ def generate_cover_image(artist, title, format_name, output_path):
     total_h = len(artist_lines) * 44
     ay = max(108, 225 - total_h // 2)
     for line in artist_lines:
+        draw.text((34, ay + 2), line, fill=shadow_col, font=fonts["artist"], anchor="la")
         draw.text((32, ay), line, fill=text_col, font=fonts["artist"], anchor="la")
         ay += 44
 
-    # 4. Bandeau d'accroche contrasté (pas un bouton, pas de flèche)
+    # 5. Bandeau d'accroche contrasté (pas un bouton, pas de flèche)
     pill_y = ay + 20
-    draw.rectangle([32, pill_y, 36 + 6, pill_y + 28], fill=accent_col)
+    draw.rectangle([32, pill_y, 38, pill_y + 28], fill=accent_col)
     draw.text((50, pill_y + 14), hook_text, fill=text_col, font=fonts["hook"], anchor="lm")
 
-    # 5. Forme d'onde décorative ultra-légère en bas + signature sobre
+    # 6. Forme d'onde décorative ultra-légère en bas + signature sobre (sans format)
     wave_y = 418
     for i in range(28):
         wx = 32 + i * 16
@@ -428,15 +428,15 @@ def generate_cover_image(artist, title, format_name, output_path):
         draw.rectangle([wx, wave_y - bar_h, wx + 4, wave_y], fill=col)
 
     footers = [
-        f"FICHE {short_fmt}  •  ARCHIVE D'OCCASION",
-        f"REPÈRES DE COLLECTION  •  {short_fmt}",
-        f"NOTE DE DISQUAIRE  •  {short_fmt}",
+        "ARCHIVE D'OCCASION  •  COLLECTION",
+        "REPÈRES DE COLLECTION  •  ÉDITION",
+        "NOTE DE DISQUAIRE  •  ARCHIVE",
     ]
     footer_label = footers[b3 % len(footers)]
     draw.text((32, 454), footer_label, fill=muted_col, font=fonts["cta"], anchor="lm")
 
-    # Sauvegarde WebP sous 15 Ko (les aplats nets se compressent extrêmement bien)
-    quality = 60
+    # Sauvegarde WebP sous 15 Ko
+    quality = 55
     img.save(output_path, "WEBP", quality=quality, method=6)
     while os.path.getsize(output_path) > 15 * 1024 and quality > 20:
         quality -= 5
@@ -767,25 +767,68 @@ def generate_article_with_ai(artist, products):
             if isinstance(value, str):
                 p[key] = html.unescape(value)
 
-    # --- ROTATION FORCÉE DU CONSEIL (évite que l'IA choisisse toujours le 1er de la liste) ---
-    tips_bank = [
-        "[Vinyle - Pochettes] : bannir les pochettes extérieures en PVC souple dont le dégazage (outgassing) crée un voile laiteux irréversible sur le vinyle.",
-        "[Vinyle - Nettoyage] : brosse carbone avant lecture ; si lavage humide (eau distillée + 1 goutte de liquide vaisselle neutre), séchage complet à l'air libre avant remise sous pochette pour éviter les micro-moisissures.",
-        "[Vinyle - Expédition] : toujours sortir le disque de sa pochette cartonnée avant envoi avec plaques de calage pour éviter les tranches fendues (seam splits).",
-        "[Vinyle - Cire morte / Authentification] : lire les matrices du runout à la lumière rasante + zoom smartphone (sans flash) pour distinguer 1/I et 0/O, ou repérer les gravures d'ingénieurs (RVG, STERLING, BG, KP).",
-        "[Vinyle - Diamant / Cellule] : un stylet usé (au-delà de 500 à 1000 h) ou mal réglé en force d'appui rabote irréversiblement les hautes fréquences du sillon dès les premières lectures.",
-        "[CD - Anatomie optique] : la couche de données est juste sous l'étiquette (pas sous la face brillante). Essuyer droit du centre vers le bord (jamais en cercles, jamais d'acétone) et vérifier les micro-trous (pinholes) face à la lumière.",
-        "[CD - Mastering / Boîtiers] : se méfier de la Loudness War sur les remasters des années 2000 et retirer immédiatement les vieux carrés de mousse des anciens coffrets multi-CD (ils collent aux disques).",
-        "[CD - Codes SID / IFPI] : distinguer le code mastering (L..., usine du glass master) du code moulé (sans L, presse d'injection) pour repérer les repressages sous licence.",
-        "[Cassette - Patin en feutre] : contrôler la présence du pressure pad sous la fenêtre ; absent, il fait perdre les aigus mais se remplace facilement à la pince brucelle.",
-        "[Cassette - Moisissure] : inspecter la tranche de la bobine et l'amorce ; une bande moisie doit être mise en quarantaine (ne jamais la lire dans une platine saine pour ne pas contaminer les têtes et le cabestan).",
-        "[Multi-formats / Chine & Achat] : se fier à l'historique des ventes réalisées (et non aux prix affichés) et bien distinguer les grades UK (EX) des grades Goldmine (VG+).",
-        "[Multi-formats / Environnement] : maintenir une hygrométrie stable autour de 35-50 % HR (pas de grenier ni de sous-sol) pour éviter les pochettes gondolées, la moisissure et le décollement des étiquettes.",
-        "[Multi-formats / Classement] : ne jamais tasser les disques sur l'étagère (un léger jeu doit permettre de les sortir sans frotter les tranches) et alterner les séparateurs rigides pour éviter le voilage thermique.",
-        "[Multi-formats / Éléments éditoriaux] : conserver les obi, inserts, sous-pochettes imprimées et livrets dans une pochette intérieure neutre séparée pour préserver la valeur de collection.",
-    ]
-    tip_idx = int(hashlib.md5(artist.encode("utf-8")).hexdigest()[:6], 16) % len(tips_bank)
-    selected_tip = tips_bank[tip_idx]
+    # --- DÉTECTION DES SUPPORTS PRÉSENTS & ROTATION SUR 30 CONSEILS COHÉRENTS ---
+    detected_formats = set()
+    for p in products_formatted:
+        fmt = f"{p.get('format', '')} {p.get('titre', '')}".lower()
+        if any(k in fmt for k in ["vinyle", "vinyl", "lp", "45t", "33t", "7\"", "12\"", "10\"", "ep", "maxi", "single"]):
+            detected_formats.add("vinyl")
+        if any(k in fmt for k in ["cd", "compact disc", "digipak", "jewel"]):
+            detected_formats.add("cd")
+        if any(k in fmt for k in ["cassette", "k7", "tape", "mc"]):
+            detected_formats.add("cassette")
+
+    tips_by_format = {
+        "vinyl": [
+            "[Vinyle - Pochettes] : bannir les pochettes extérieures en PVC souple dont le dégazage (outgassing) crée un voile laiteux irréversible sur le vinyle.",
+            "[Vinyle - Nettoyage] : brosse carbone avant lecture ; si lavage humide (eau distillée + 1 goutte de liquide vaisselle neutre), séchage complet à l'air libre avant remise sous pochette.",
+            "[Vinyle - Expédition] : toujours sortir le disque de sa pochette cartonnée avant envoi avec plaques de calage pour éviter les tranches fendues (seam splits).",
+            "[Vinyle - Cire morte] : lire les matrices du runout à la lumière rasante (sans flash) pour distinguer 1/I et 0/O, ou repérer les gravures d'ingénieurs (RVG, STERLING, BG, KP).",
+            "[Vinyle - Diamant] : un stylet usé (au-delà de 500 à 1000 h) ou mal réglé en force d'appui rabote irréversiblement les hautes fréquences du sillon dès les premières lectures.",
+            "[Vinyle - Anti-statique] : remplacer les vieilles pochettes intérieures papier par des pochettes antistatiques (polypropylène/papier de riz) pour limiter les micro-rayures et la poussière.",
+            "[Vinyle - Vitesse 45T] : sur un maxi 12\", vérifier systématiquement la vitesse (33 vs 45 tours) : une écoute trop grave ou trop lente vient souvent d'un oubli de sélecteur.",
+            "[Vinyle - Voile thermique] : ne jamais laisser un disque à plat près d'une source de chaleur ou en vitrine ; un léger voilage peut devenir audible sur les cellules légères.",
+        ],
+        "cd": [
+            "[CD - Anatomie optique] : la couche de données est juste sous l'étiquette (pas sous la face brillante). Essuyer droit du centre vers le bord (jamais en cercles, jamais d'acétone).",
+            "[CD - Mastering] : se méfier de la Loudness War sur les remasters des années 2000, souvent plus compressés que les premiers pressages d'origine.",
+            "[CD - Codes SID / IFPI] : distinguer le code mastering (L..., usine du glass master) du code moulé (sans L, presse d'injection) pour repérer les repressages sous licence.",
+            "[CD - Disc rot / Bronzing] : sur les pressages européens PDO (1988-1993), surveiller un brunissement des dernières pistes et effectuer une extraction FLAC préventive si besoin.",
+            "[CD - Micro-trous] : tenir le disque face à une source lumineuse pour détecter d'éventuels micro-trous (pinholes) dans la couche réfléchissante.",
+            "[CD - Boîtiers] : retirer immédiatement les vieux carrés de mousse des anciens coffrets multi-CD (ils se désagrègent et collent au disque) et protéger les digipaks en carton.",
+        ],
+        "cassette": [
+            "[Cassette - Patin en feutre] : contrôler la présence du pressure pad sous la fenêtre ; absent, il fait perdre les aigus mais se remplace facilement à la pince brucelle.",
+            "[Cassette - Moisissure] : inspecter la tranche de la bobine et l'amorce ; une bande moisie doit être mise en quarantaine pour ne jamais contaminer les têtes et le cabestan.",
+            "[Cassette - Égalisation] : vérifier si la bande est Type I (120 µs), Type II ou IV (70 µs) afin de régler correctement le sélecteur de biais/égalisation de la platine.",
+            "[Cassette - Sticky-Shed] : en cas de grincement ou de dépôt brunâtre sur les guides, arrêter immédiatement la lecture pour préserver la bande magnétique.",
+        ],
+        "multi": [
+            "[Achat - Prix réels] : se fier à l'historique des ventes réalisées (et non aux prix affichés) pour évaluer justement un pressage d'occasion.",
+            "[Grading - UK vs Goldmine] : ne pas confondre le grade britannique EX (Excellent) avec le VG+ de la grille Goldmine pour éviter les mauvaises surprises à réception.",
+            "[Grading - VG / Good] : le VG offre souvent le meilleur rapport écoute/prix (~25 % du NM) ; en Goldmine, « Good » signifie un bruit de fond marqué, réservé aux raretés.",
+            "[Environnement - Hygrométrie] : maintenir un taux d'humidité stable entre 35 et 50 % HR (jamais en grenier ou sous-sol) pour éviter moisissures et pochettes gondolées.",
+            "[Classement - Compression] : ne jamais tasser les éditions sur l'étagère ; laisser un léger jeu pour les sortir sans frotter les tranches ni déformer les pochettes.",
+            "[Éditorial - Inserts & OBI] : conserver les obi, inserts, livrets et sous-pochettes imprimées à part dans une pochette neutre pour préserver leur valeur de collection.",
+            "[Manipulation - Empreintes] : toujours saisir un support par la tranche et le centre sans poser les doigts sur la surface lue afin d'éviter dépôts acides et micro-rayures.",
+            "[Réception - Contrôle visuel] : inspecter l'état réel à la lumière naturelle dès le déballage avant même la première écoute afin de déceler un défaut non signalé.",
+            "[Stockage - Température] : éviter les écarts thermiques brusques (radiateur, voiture, soleil direct) qui fragilisent les colles, encres et matériaux plastiques.",
+            "[Entretien - Platine] : un entretien régulier du matériel de lecture (nettoyage des contacts, têtes ou optique) prolonge autant la durée de vie des disques que le soin apporté aux supports.",
+            "[Acoustique - Première écoute] : prendre le temps d'une écoute complète à volume modéré pour juger la dynamique réelle plutôt que de se fier uniquement à l'aspect visuel.",
+            "[Archivage - Inventaire] : noter l'édition exacte, le label et l'état réel dès l'entrée en collection pour suivre l'évolution de la cote et éviter les doublons.",
+        ],
+    }
+
+    # Si un seul format est détecté, on combine ses astuces dédiées + les transversales.
+    # Si plusieurs formats sont mélangés (ou aucun détecté), on pioche dans les transversales.
+    if len(detected_formats) == 1:
+        only_fmt = next(iter(detected_formats))
+        eligible_tips = tips_by_format[only_fmt] + tips_by_format["multi"]
+    else:
+        eligible_tips = tips_by_format["multi"]
+
+    tip_idx = int(hashlib.md5(artist.encode("utf-8")).hexdigest()[:6], 16) % len(eligible_tips)
+    selected_tip = eligible_tips[tip_idx]
 
     prompt = f"""Tu es un journaliste musical , collectionneur passionné et disquaire spécialisé dans les supports physiques d'occasion (vinyles, CD, cassettes audio).
 Tu rédiges des articles de blog en français, immersifs, très documentés, naturels et optimisés pour le référencement naturel (SEO).
